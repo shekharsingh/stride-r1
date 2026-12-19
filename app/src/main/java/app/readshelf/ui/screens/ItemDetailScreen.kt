@@ -38,7 +38,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -159,12 +162,14 @@ fun ItemDetailScreen(vm: AppViewModel, id: String, back: () -> Unit, edit: () ->
     )
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun ProgressDialog(book: LibraryItem, starting: Boolean, onDismiss: () -> Unit, onSave: (Int?, Double?) -> Unit) {
     var byPercent by remember { mutableStateOf(book.pageCount == null) }
     var text by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
         title = { Text(if (starting) "Where are you starting?" else "Where did you stop?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

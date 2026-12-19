@@ -132,7 +132,7 @@ object MetadataService {
                 authors = d.strList("author_name"),
                 publisher = d.strList("publisher").firstOrNull(),
                 publishedDate = d["first_publish_year"]?.jsonPrimitive?.contentOrNull,
-                genres = d.strList("subject").take(6),
+                genres = cleanSubjects(d.strList("subject")),
                 isbn10 = isbns.firstOrNull { it.length == 10 },
                 isbn13 = isbns.firstOrNull { it.length == 13 },
                 pageCount = d["number_of_pages_median"]?.jsonPrimitive?.intOrNull,
@@ -161,6 +161,13 @@ object MetadataService {
             )
         )
     }
+
+    /** Open Library subjects are noisy ("Dune (Imaginary place)", "New York Times reviewed"). */
+    private fun cleanSubjects(raw: List<String>): List<String> = raw
+        .filter { '(' !in it && ':' !in it && !it.contains("reviewed", true) && !it.contains("award", true) && it.length <= 30 }
+        .map { it.trim().replaceFirstChar { c -> c.uppercase() } }
+        .distinctBy { it.lowercase() }
+        .take(4)
 
     private fun JsonObject.str(key: String): String? = (this[key] as? JsonElement)
         ?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
