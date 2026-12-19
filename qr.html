@@ -1,0 +1,12 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Stride r1 install QR</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>body{font:15px system-ui;max-width:520px;margin:30px auto;padding:0 16px}input{width:100%;padding:8px}#q{margin:20px 0}</style></head>
+<body><h2>Install Stride on rabbit r1</h2>
+<p>Open this page from where you hosted Stride. Then scan the code with your r1.</p>
+<label>App link<input id="u"></label><div id="q"></div>
+<script>
+const base=location.href.replace(/qr\.html.*$/,'');document.getElementById('u').value=base+'index.html';
+function draw(){const url=document.getElementById('u').value;const payload=JSON.stringify({title:'Stride',url,description:'Habit tracker and to-dos',iconUrl:base+'icon.png',themeColor:'#ff7a1a'});
+document.getElementById('q').innerHTML='';new QRCode(document.getElementById('q'),{text:payload,width:300,height:300,correctLevel:QRCode.CorrectLevel.M});}
+document.getElementById('u').oninput=draw;draw();
+</script></body></html>

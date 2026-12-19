@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=240, height=282, initial-scale=1, user-scalable=no">
+<title>Stride</title>
+<style>
+:root{--bg:#0f1115;--card:#1a1d24;--line:#2a2e38;--fg:#eef0f4;--mut:#8a90a0;--acc:#ff7a1a;--good:#3ecf8e;--bad:#ff5a5f;--warn:#f5b942}
+body.t-light{--bg:#f6f4f0;--card:#fff;--line:#e3dfd8;--fg:#1d1f24;--mut:#6b6f7a}
+body.t-ocean{--bg:#08131f;--card:#10233a;--line:#1c3756;--acc:#33b5ff}
+body.t-forest{--bg:#0d1510;--card:#16241b;--line:#22382a;--acc:#5fd68a}
+body.t-rose{--bg:#1a0f14;--card:#2a1820;--line:#40242f;--acc:#ff6fa3}
+body.t-mono{--bg:#000;--card:#111;--line:#333;--acc:#fff}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:240px;height:282px;overflow:hidden;background:var(--bg);color:var(--fg);font:12px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body.f-big{font-size:14px}
+#app{display:flex;flex-direction:column;height:282px}
+header{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 4px;height:28px}
+header b{font-size:14px;letter-spacing:.5px;color:var(--acc)}
+header span{color:var(--mut);font-size:10px}
+main{flex:1;overflow-y:auto;padding:0 6px 6px;scroll-behavior:smooth}
+main::-webkit-scrollbar{display:none}
+nav{display:flex;height:34px;border-top:1px solid var(--line);background:var(--card)}
+nav button{flex:1;background:none;border:0;color:var(--mut);font-size:10px;font-weight:600}
+nav button.on{color:var(--acc);box-shadow:inset 0 2px 0 var(--acc)}
+.row{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:6px 7px;margin-top:5px}
+.row.sel{outline:2px solid var(--acc);outline-offset:-1px}
+.dot{width:16px;height:16px;border-radius:50%;border:2px solid;flex:none;display:grid;place-items:center;font-size:10px;color:#000;font-weight:800}
+.grow{flex:1;min-width:0}
+.ttl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.sub{color:var(--mut);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.done .ttl{text-decoration:line-through;color:var(--mut)}
+.pill{font-size:9px;padding:1px 5px;border-radius:8px;background:var(--line);color:var(--fg);flex:none}
+.pC{background:#ff5a5f;color:#fff}.pH{background:#ff5a5f33;color:var(--bad)}.pM{background:#f5b94233;color:var(--warn)}.pL{background:#3ecf8e33;color:var(--good)}
+.btn{background:var(--acc);color:#000;border:0;border-radius:8px;padding:6px 8px;font-weight:700;font-size:11px}
+.btn.ghost{background:var(--card);color:var(--fg);border:1px solid var(--line)}
+.btn.red{background:var(--bad);color:#fff}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:5px}
+.kv div{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:6px}
+.kv b{display:block;font-size:17px}
+.kv small{color:var(--mut);font-size:9px}
+h3{font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px;margin:8px 2px 0}
+.week{display:flex;gap:2px;margin-top:3px}.week i{flex:1;height:5px;border-radius:2px;background:var(--line)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:4px}
+.cal i{aspect-ratio:1;border-radius:3px;background:var(--line);font-style:normal;font-size:8px;display:grid;place-items:center;color:var(--mut)}
+.cal i.h{color:#000;font-weight:700}.cal i.x{background:none}
+input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);color:var(--fg);border-radius:7px;padding:5px 6px;font:inherit;margin-top:4px}
+.sheet{position:fixed;inset:0;background:var(--bg);padding:8px;z-index:5;overflow-y:auto;display:none}
+.sheet.on{display:block}
+.flex{display:flex;gap:5px;margin-top:6px}.flex>*{flex:1}
+#toast{position:fixed;left:8px;right:8px;bottom:40px;background:var(--fg);color:var(--bg);padding:6px 8px;border-radius:8px;font-size:11px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+#toast.on{opacity:1}
+.empty{color:var(--mut);text-align:center;padding:24px 10px}
+.chips{display:flex;gap:4px;overflow-x:auto;margin-top:4px}.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;background:var(--card);border:1px solid var(--line);color:var(--mut);border-radius:10px;padding:2px 8px;font-size:10px}
+.chips button.on{background:var(--acc);color:#000;border-color:var(--acc)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:3px;border:2px solid transparent;vertical-align:middle}
+.sw.on{border-color:var(--fg)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><b>STRIDE</b><span id="hdate"></span></header>
+  <main id="main"></main>
+  <nav id="nav">
+    <button data-v="today">Today</button><button data-v="todos">To-dos</button><button data-v="stats">Stats</button><button data-v="more">More</button>
+  </nav>
+</div>
+<div class="sheet" id="sheet"></div>
+<div id="toast"></div>
+<input type="file" id="file" accept=".json,application/json,text/plain" hidden>
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const today=()=>iso(new Date());
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+const diff=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const okDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const PAL=['#ff7a1a','#3ecf8e','#33b5ff','#ff6fa3','#f5b942','#a78bfa','#2dd4bf','#ff5a5f'];
+const PRI_W={C:4,H:3,M:2,L:1};const PRI_N={C:'Critical',H:'High',M:'Medium',L:'Low'};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1800)};
+
+/* ---------- storage: R1 creationStorage, falls back to localStorage ---------- */
+const KEY='stride_v1';
+const Store={
+  async load(){
+    try{
+      const cs=window.creationStorage&&window.creationStorage.plain;
+      if(cs){const v=await cs.getItem(KEY);if(v){try{return JSON.parse(decodeURIComponent(escape(atob(v))))}catch(e){return JSON.parse(v)}}}
+    }catch(e){}
+    try{const v=localStorage.getItem(KEY);if(v)return JSON.parse(v)}catch(e){}
+    return null;
+  },
+  async save(obj){
+    const s=JSON.stringify(obj);
+    try{const cs=window.creationStorage&&window.creationStorage.plain;if(cs)await cs.setItem(KEY,btoa(unescape(encodeURIComponent(s))))}catch(e){}
+    try{localStorage.setItem(KEY,s)}catch(e){}
+  }
+};
+const blank=()=>({habits:[],todos:[],cats:[{name:'General',color:'#8a90a0'},{name:'Work',color:'#33b5ff'},{name:'Home',color:'#3ecf8e'},{name:'Personal',color:'#ff6fa3'}],settings:{theme:'dark',font:'normal'}});
+let S=blank();
+const ui={view:'today',sel:0,todoFilter:'open'};
+const save=()=>Store.save(S);
+
+/* ---------- logic (mirrors Android Logic.kt) ---------- */
+const done=(h,d)=>!!(h.log&&h.log[d]);
+function streak(h){let d=today(),n=0;if(!done(h,d))d=addDays(d,-1);while(done(h,d)){n++;d=addDays(d,-1)}return n}
+function best(h){const ks=Object.keys(h.log||{}).sort();let b=0,c=0,p=null;for(const k of ks){c=(p&&diff(p,k)===1)?c+1:1;b=Math.max(b,c);p=k}return b}
+function rate(h,days=30){const start=[addDays(today(),-(days-1)),h.created].sort()[1];const span=Math.max(1,diff(start,today())+1);let n=0;for(let i=0;i<span;i++)if(done(h,addDays(start,i)))n++;const exp=span*(h.goal||7)/7;return Math.min(1,n/Math.max(1,exp))}
+function weekCount(h){const d=parse(today());const dow=(d.getDay()+6)%7;let n=0;for(let i=0;i<=dow;i++)if(done(h,addDays(today(),-i)))n++;return n}
+function score(){ // weighted by habit priority, last 30 days
+  if(!S.habits.length)return 0;let w=0,s=0;for(const h of S.habits){const k=PRI_W[h.pri||'M'];w+=k;s+=k*rate(h)}return Math.round(100*s/w)}
+function todoAge(t){return diff(t.added,t.doneOn||today())}
+function todoDelay(t){if(!t.due)return 0;return Math.max(0,diff(t.due,t.doneOn||today()))}
+
+/* ---------- import (same JSON as Android / iOS / web) ---------- */
+function normPri(p){if(['C','H','M','L'].includes(p))return p;if(p==='U'||/^(urgent|critical)$/i.test(p))return 'C';if(typeof p==='number')return ['H','M','L'][Math.min(2,Math.max(0,p))];const s=String(p||'').toLowerCase();if(s.startsWith('c')||s.startsWith('u'))return 'C';if(s.startsWith('h'))return 'H';if(s.startsWith('l'))return 'L';return 'M'}
+function importData(d){
+  if(!d||!Array.isArray(d.habits)||!Array.isArray(d.todos))throw new Error('Not a Stride backup');
+  const habits=d.habits.filter(h=>h&&h.name).map((h,i)=>{
+    let log={};if(Array.isArray(h.log))h.log.filter(okDate).forEach(k=>log[k]=1);else Object.keys(h.log||{}).filter(okDate).forEach(k=>{if(h.log[k])log[k]=1});
+    const created=okDate(h.created)?h.created:(Object.keys(log).sort()[0]||today());
+    return{...h,id:String(h.id||uid()),name:String(h.name).slice(0,60),color:/^#[0-9a-f]{6}$/i.test(h.color)?h.color:PAL[i%PAL.length],goal:Math.min(7,Math.max(1,+h.goal||7)),created,pri:normPri(h.pri??h.priority),log}});
+  const todos=d.todos.filter(t=>t&&t.title).map(t=>({...t,id:String(t.id||uid()),title:String(t.title).slice(0,120),cat:String(t.cat||t.category||'General').slice(0,30),pri:normPri(t.pri??t.priority),added:okDate(t.added)?t.added:today(),due:okDate(t.due)?t.due:null,doneOn:okDate(t.doneOn)?t.doneOn:null,notes:String(t.notes||'').slice(0,400)}));
+  let cats=Array.isArray(d.cats)?d.cats:(Array.isArray(d.categories)?d.categories:[]);
+  const cc=d.catColors||{};const okc=c=>/^#[0-9a-f]{6}$/i.test(c);cats=cats.map((c,i)=>typeof c==='string'?{name:c,color:okc(cc[c])?cc[c]:PAL[i%PAL.length]}:{name:String(c.name||'').slice(0,30),color:/^#[0-9a-f]{6}$/i.test(c.color)?c.color:PAL[i%PAL.length]}).filter(c=>c.name);
+  todos.forEach(t=>{if(!cats.some(c=>c.name===t.cat))cats.push({name:t.cat,color:PAL[cats.length%PAL.length]})});
+  S.habits=habits;S.todos=todos;S.cats=cats.length?cats:blank().cats;save();
+  return `Imported ${habits.length} habits and ${todos.length} to-dos`;
+}
+async function importFromUrl(url){
+  const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('Could not download ('+r.status+')');
+  return importData(JSON.parse(await r.text()));
+}
+function exportJson(){return JSON.stringify({app:'Stride',version:3,habits:S.habits.map(h=>({...h,priority:h.pri})),todos:S.todos,cats:S.cats.map(c=>c.name),catColors:Object.fromEntries(S.cats.map(c=>[c.name,c.color]))},null,1)}
+
+function sample(){
+  const t=today();const mk=(name,color,goal,pri,p)=>{const log={};for(let i=0;i<40;i++)if(Math.random()<p)log[addDays(t,-i)]=1;return{id:uid(),name,color,goal,pri,created:addDays(t,-45),log}};
+  S.habits=[mk('Morning walk','#3ecf8e',7,'H',.8),mk('Read 20 min','#33b5ff',5,'M',.6),mk('Meditate','#a78bfa',7,'M',.5),mk('No sugar','#ff6fa3',6,'L',.45)];
+  S.todos=[{id:uid(),title:'Renew car insurance',cat:'Personal',pri:'H',added:addDays(t,-9),due:addDays(t,-2),doneOn:null,notes:''},
+   {id:uid(),title:'Review iDRAC PR',cat:'Work',pri:'H',added:addDays(t,-2),due:addDays(t,1),doneOn:null,notes:''},
+   {id:uid(),title:'Fix kitchen tap',cat:'Home',pri:'M',added:addDays(t,-14),due:null,doneOn:null,notes:''},
+   {id:uid(),title:'Prepare lecture slides',cat:'Work',pri:'M',added:addDays(t,-6),due:addDays(t,-3),doneOn:addDays(t,-1),notes:''},
+   {id:uid(),title:'Call bank',cat:'Personal',pri:'L',added:addDays(t,-3),due:null,doneOn:addDays(t,-3),notes:''}];
+  save();
+}
+
+/* ---------- views ---------- */
+let items=[]; // selectable actions for wheel/side button
+function render(){
+  document.body.className='t-'+S.settings.theme+(S.settings.font==='big'?' f-big':'');
+  const d=new Date();$('#hdate').textContent=d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===ui.view));
+  items=[];const m=$('#main');
+  m.innerHTML=({today:vToday,todos:vTodos,stats:vStats,more:vMore})[ui.view]();
+  items=[...m.querySelectorAll('[data-act]')];
+  if(ui.sel>=items.length)ui.sel=Math.max(0,items.length-1);
+  highlight(false);
+}
+function highlight(scroll=true){items.forEach((e,i)=>e.classList.toggle('sel',i===ui.sel));if(scroll&&items[ui.sel])items[ui.sel].scrollIntoView({block:'nearest'})}
+
+function vToday(){
+  const t=today();const doneN=S.habits.filter(h=>done(h,t)).length;
+  const openTodos=S.todos.filter(x=>!x.doneOn&&(!x.due||x.due<=t)).sort((a,b)=>PRI_W[b.pri]-PRI_W[a.pri]);
+  if(!S.habits.length&&!S.todos.length)return `<div class="empty">No habits yet.<br><br><button class="btn" data-act="addHabit">+ Habit</button> <button class="btn ghost" data-act="sample">Sample</button><br><br><small>Import your phone backup from More.</small></div>`;
+  let h=`<div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><b>${doneN}/${S.habits.length} habits</b><span class="sub">Score ${score()}%</span></div><div class="bar" style="margin-top:4px"><i style="width:${S.habits.length?100*doneN/S.habits.length:0}%"></i></div></div>`;
+  h+=S.habits.map(x=>{const ok=done(x,t);const wk=weekCount(x);return `<div class="row" data-act="habit" data-id="${x.id}"><span class="dot" style="border-color:${x.color};background:${ok?x.color:'transparent'}">${ok?'✓':''}</span><div class="grow"><div class="ttl">${esc(x.name)}</div><div class="sub">🔥 ${streak(x)} · ${wk}/${x.goal} this week</div></div><span class="pill p${x.pri||'M'}">${x.pri||'M'}</span></div>`}).join('');
+  h+=`<div class="flex"><button class="btn ghost" data-act="addHabit">+ Habit</button></div>`;
+  if(openTodos.length){h+=`<h3>Due to-dos</h3>`+openTodos.slice(0,5).map(todoRow).join('')}
+  return h;
+}
+function todoRow(x){const late=todoDelay(x);const cat=S.cats.find(c=>c.name===x.cat);
+  return `<div class="row ${x.doneOn?'done':''}" data-act="todo" data-id="${x.id}"><span class="dot" style="border-color:${cat?cat.color:'#888'};background:${x.doneOn?(cat?cat.color:'#888'):'transparent'}">${x.doneOn?'✓':''}</span><div class="grow"><div class="ttl">${esc(x.title)}</div><div class="sub">${esc(x.cat)} · ${todoAge(x)}d old${x.due?(late?` · <span style="color:var(--bad)">${late}d late</span>`:` · due ${x.due.slice(5)}`):''}</div></div><span class="pill p${x.pri}">${x.pri}</span></div>`}
+function vTodos(){
+  const f=ui.todoFilter;let list=S.todos.slice();
+  if(f==='open')list=list.filter(x=>!x.doneOn);else if(f==='done')list=list.filter(x=>x.doneOn);else if(f!=='all')list=list.filter(x=>x.cat===f&&!x.doneOn);
+  list.sort((a,b)=>(!!a.doneOn-!!b.doneOn)||(PRI_W[b.pri]-PRI_W[a.pri])||((a.due||'9')<(b.due||'9')?-1:1));
+  const fs=['open','done','all',...S.cats.map(c=>c.name)];
+  let h=`<div class="chips">${fs.map(x=>`<button data-filter="${esc(x)}" class="${x===f?'on':''}">${esc(x[0].toUpperCase()+x.slice(1))}</button>`).join('')}</div>`;
+  h+=`<div class="flex"><button class="btn" data-act="addTodo">+ To-do</button></div>`;
+  h+=list.length?list.map(todoRow).join(''):`<div class="empty">Nothing here.</div>`;
+  return h;
+}
+function vStats(){
+  const t=today();const open=S.todos.filter(x=>!x.doneOn),closed=S.todos.filter(x=>x.doneOn);
+  const avgAge=open.length?Math.round(open.reduce((a,x)=>a+todoAge(x),0)/open.length):0;
+  const late=open.filter(x=>todoDelay(x)>0).length;
+  const onTime=closed.filter(x=>x.due).length?Math.round(100*closed.filter(x=>x.due&&x.doneOn<=x.due).length/closed.filter(x=>x.due).length):100;
+  let h=`<div class="kv"><div><b style="color:var(--acc)">${score()}%</b><small>Habit score (30d)</small></div><div><b>${Math.max(0,...S.habits.map(streak))}</b><small>Best live streak</small></div><div><b>${open.length}</b><small>Open to-dos · ${late} late</small></div><div><b>${avgAge}d</b><small>Avg open age</small></div><div><b>${closed.length}</b><small>Completed</small></div><div><b>${onTime}%</b><small>On time</small></div></div>`;
+  h+=`<h3>Habits · last 7 days</h3>`;
+  h+=S.habits.map(x=>`<div class="row" style="display:block" data-act="habitCal" data-id="${x.id}"><div style="display:flex;justify-content:space-between"><span class="ttl">${esc(x.name)}</span><span class="sub">${Math.round(100*rate(x))}% · best ${best(x)}</span></div><div class="week">${[6,5,4,3,2,1,0].map(i=>`<i style="${done(x,addDays(t,-i))?'background:'+x.color:''}"></i>`).join('')}</div></div>`).join('')||'<div class="empty">No habits yet.</div>';
+  const byCat={};open.forEach(x=>byCat[x.cat]=(byCat[x.cat]||0)+1);const mx=Math.max(1,...Object.values(byCat));
+  if(open.length){h+=`<h3>Open by category</h3>`+Object.entries(byCat).map(([c,n])=>{const col=(S.cats.find(k=>k.name===c)||{}).color||'#888';return `<div style="margin-top:4px"><div class="sub" style="display:flex;justify-content:space-between"><span>${esc(c)}</span><span>${n}</span></div><div class="bar"><i style="width:${100*n/mx}%;background:${col}"></i></div></div>`}).join('')}
+  return h;
+}
+function vMore(){
+  const th=['dark','light','ocean','forest','rose','mono'];
+  return `<h3>Theme</h3><div class="chips">${th.map(x=>`<button data-theme="${x}" class="${S.settings.theme===x?'on':''}">${x}</button>`).join('')}</div>
+  <h3>Text size</h3><div class="chips"><button data-font="normal" class="${S.settings.font!=='big'?'on':''}">Normal</button><button data-font="big" class="${S.settings.font==='big'?'on':''}">Large</button></div>
+  <h3>Data</h3>
+  <div class="row" data-act="importBundled"><div class="grow"><div class="ttl">Import phone backup</div><div class="sub">Loads stride-backup.json hosted with this app</div></div></div>
+  <div class="row" data-act="importUrl"><div class="grow"><div class="ttl">Import from link…</div><div class="sub">Any https link to a Stride .json</div></div></div>
+  <div class="row" data-act="importFile"><div class="grow"><div class="ttl">Import file…</div><div class="sub">Browser only (not on r1)</div></div></div>
+  <div class="row" data-act="exportView"><div class="grow"><div class="ttl">Export backup</div><div class="sub">${S.habits.length} habits · ${S.todos.length} to-dos</div></div></div>
+  <div class="row" data-act="cats"><div class="grow"><div class="ttl">Categories</div><div class="sub">${S.cats.map(c=>esc(c.name)).join(', ')}</div></div></div>
+  <div class="row" data-act="sample"><div class="grow"><div class="ttl">Load sample data</div></div></div>
+  <div class="row" data-act="reset"><div class="grow"><div class="ttl" style="color:var(--bad)">Reset all</div></div></div>
+  <p class="sub" style="text-align:center;margin-top:8px">Stride for r1 · Vrishali Labs<br>Wheel: move · Side button: select</p>`;
+}
+
+/* ---------- sheets (editors, dialogs) ---------- */
+const sheet=$('#sheet');
+function openSheet(html){sheet.innerHTML=html;sheet.classList.add('on');const f=sheet.querySelector('input');if(f)setTimeout(()=>f.focus(),50)}
+function closeSheet(){sheet.classList.remove('on');sheet.innerHTML='';render()}
+function confirmBox(msg,label,fn){openSheet(`<p style="margin-top:20px">${esc(msg)}</p><div class="flex"><button class="btn ghost" id="cNo">Cancel</button><button class="btn red" id="cYes">${esc(label)}</button></div>`);$('#cNo').onclick=closeSheet;$('#cYes').onclick=()=>{fn();closeSheet()}}
+function habitSheet(h){
+  const x=h||{name:'',color:PAL[S.habits.length%PAL.length],goal:7,pri:'M'};
+  openSheet(`<b>${h?'Edit':'New'} habit</b><input id="hN" maxlength="60" placeholder="Name" value="${esc(x.name)}">
+  <div style="margin-top:6px">${PAL.map(c=>`<span class="sw ${c===x.color?'on':''}" data-c="${c}" style="background:${c}"></span>`).join('')}</div>
+  <div class="flex"><label class="sub">Days/week<select id="hG">${[1,2,3,4,5,6,7].map(n=>`<option ${n==x.goal?'selected':''}>${n}</option>`).join('')}</select></label>
+  <label class="sub">Priority<select id="hP">${['C','H','M','L'].map(p=>`<option value="${p}" ${p===x.pri?'selected':''}>${PRI_N[p]}</option>`).join('')}</select></label></div>
+  ${h?`<div class="sub" style="margin-top:6px">Streak ${streak(h)} · best ${best(h)} · ${Math.round(100*rate(h))}% (30d)</div>`:''}
+  <div class="flex">${h?'<button class="btn red" id="hDel">Delete</button>':''}<button class="btn ghost" id="hX">Cancel</button><button class="btn" id="hOk">Save</button></div>`);
+  let col=x.color;sheet.querySelectorAll('.sw').forEach(s=>s.onclick=()=>{col=s.dataset.c;sheet.querySelectorAll('.sw').forEach(z=>z.classList.toggle('on',z===s))});
+  $('#hX').onclick=closeSheet;
+  if(h)$('#hDel').onclick=()=>confirmBox(`Delete "${h.name}" and its history?`,'Delete',()=>{S.habits=S.habits.filter(z=>z!==h);save()});
+  $('#hOk').onclick=()=>{const n=$('#hN').value.trim();if(!n)return toast('Enter a name');
+    if(h)Object.assign(h,{name:n,color:col,goal:+$('#hG').value,pri:$('#hP').value});else S.habits.push({id:uid(),name:n,color:col,goal:+$('#hG').value,pri:$('#hP').value,created:today(),log:{}});save();closeSheet()};
+}
+function todoSheet(t){
+  const x=t||{title:'',cat:ui.todoFilter&&S.cats.some(c=>c.name===ui.todoFilter)?ui.todoFilter:'General',pri:'M',due:null,notes:''};
+  openSheet(`<b>${t?'Edit':'New'} to-do</b><input id="tT" maxlength="120" placeholder="Title" value="${esc(x.title)}">
+  <div class="flex"><label class="sub">Category<select id="tC">${S.cats.map(c=>`<option ${c.name===x.cat?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+  <label class="sub">Priority<select id="tP">${['C','H','M','L'].map(p=>`<option value="${p}" ${p===x.pri?'selected':''}>${PRI_N[p]}</option>`).join('')}</select></label></div>
+  <label class="sub">Planned end date<input id="tD" type="date" value="${x.due||''}"></label>
+  <textarea id="tN" rows="2" maxlength="400" placeholder="Notes">${esc(x.notes)}</textarea>
+  ${t?`<div class="sub" style="margin-top:4px">Added ${t.added} · ${todoAge(t)}d old${todoDelay(t)?' · '+todoDelay(t)+'d late':''}</div>`:''}
+  <div class="flex">${t?'<button class="btn red" id="tDel">Delete</button>':''}<button class="btn ghost" id="tX">Cancel</button><button class="btn" id="tOk">Save</button></div>`);
+  $('#tX').onclick=closeSheet;
+  if(t)$('#tDel').onclick=()=>confirmBox(`Delete "${t.title}"?`,'Delete',()=>{S.todos=S.todos.filter(z=>z!==t);save()});
+  $('#tOk').onclick=()=>{const n=$('#tT').value.trim();if(!n)return toast('Enter a title');const v={title:n,cat:$('#tC').value,pri:$('#tP').value,due:okDate($('#tD').value)?$('#tD').value:null,notes:$('#tN').value.trim()};
+    if(t)Object.assign(t,v);else S.todos.push({id:uid(),added:today(),doneOn:null,...v});save();closeSheet()};
+}
+function calSheet(h){
+  let ym=today().slice(0,7);
+  const draw=()=>{const[y,m]=ym.split('-').map(Number);const first=new Date(y,m-1,1);const lead=(first.getDay()+6)%7;const n=new Date(y,m,0).getDate();
+    let g='';for(let i=0;i<lead;i++)g+='<i class="x"></i>';for(let d=1;d<=n;d++){const k=`${ym}-${pad(d)}`;const on=done(h,k);g+=`<i data-k="${k}" class="${on?'h':''}" style="${on?'background:'+h.color:''}${k===today()?';outline:1px solid var(--fg)':''}">${d}</i>`}
+    openSheet(`<div style="display:flex;justify-content:space-between;align-items:center"><button class="btn ghost" id="cP">‹</button><b>${esc(h.name)}<br><span class="sub">${first.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</span></b><button class="btn ghost" id="cN">›</button></div>
+    <div class="cal" style="margin-top:6px">${['M','T','W','T','F','S','S'].map(x=>`<i class="x">${x}</i>`).join('')}${g}</div>
+    <p class="sub" style="margin-top:4px">Tap a day to mark or unmark it.</p><div class="flex"><button class="btn ghost" id="cE">Edit habit</button><button class="btn" id="cX">Done</button></div>`);
+    $('#cP').onclick=()=>{ym=iso(new Date(y,m-2,1)).slice(0,7);draw()};$('#cN').onclick=()=>{ym=iso(new Date(y,m,1)).slice(0,7);draw()};
+    $('#cX').onclick=closeSheet;$('#cE').onclick=()=>habitSheet(h);
+    sheet.querySelectorAll('.cal i[data-k]').forEach(c=>c.onclick=()=>{const k=c.dataset.k;if(k>today())return;if(h.log[k])delete h.log[k];else h.log[k]=1;save();draw()});};
+  draw();
+}
+function catsSheet(){
+  openSheet(`<b>Categories</b>${S.cats.map((c,i)=>`<div class="row"><span class="sw" style="background:${c.color}"></span><div class="grow ttl">${esc(c.name)}</div><span class="sub">${S.todos.filter(t=>t.cat===c.name).length}</span>${S.cats.length>1?`<button class="btn ghost" data-del="${i}">✕</button>`:''}</div>`).join('')}
+  <input id="cNew" maxlength="30" placeholder="New category"><div class="flex"><button class="btn ghost" id="cX">Close</button><button class="btn" id="cAdd">Add</button></div>`);
+  $('#cX').onclick=closeSheet;
+  $('#cAdd').onclick=()=>{const n=$('#cNew').value.trim();if(!n||S.cats.some(c=>c.name===n))return toast('Enter a new name');S.cats.push({name:n,color:PAL[S.cats.length%PAL.length]});save();catsSheet()};
+  sheet.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const c=S.cats[+b.dataset.del];const fb=S.cats.find(z=>z!==c).name;S.todos.forEach(t=>{if(t.cat===c.name)t.cat=fb});S.cats.splice(+b.dataset.del,1);save();catsSheet()});
+}
+function urlSheet(){
+  openSheet(`<b>Import from link</b><p class="sub" style="margin-top:4px">Importing replaces all habits and to-dos on this r1.</p><input id="uU" placeholder="https://…/stride-backup.json" value="${esc(S.settings.lastUrl||'')}"><div class="flex"><button class="btn ghost" id="uX">Cancel</button><button class="btn" id="uOk">Import</button></div>`);
+  $('#uX').onclick=closeSheet;
+  $('#uOk').onclick=async()=>{const u=$('#uU').value.trim();if(!/^https?:\/\//.test(u))return toast('Enter a full https link');try{const m=await importFromUrl(u);S.settings.lastUrl=u;save();closeSheet();toast(m)}catch(e){toast(e.message||'Import failed')}};
+}
+function exportSheet(){
+  const j=exportJson();
+  openSheet(`<b>Export</b><p class="sub" style="margin-top:4px">${(j.length/1024).toFixed(1)} KB · same format as the phone app.</p><textarea rows="7" readonly style="font-size:9px">${esc(j)}</textarea><div class="flex"><button class="btn ghost" id="eX">Close</button><button class="btn" id="eD">Download</button></div>`);
+  $('#eX').onclick=closeSheet;
+  $('#eD').onclick=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download=`stride-backup-${today()}.json`;a.click();toast('Saved')}catch(e){toast('Download not supported here')}};
+}
+
+/* ---------- actions ---------- */
+function act(el,long){
+  const a=el.dataset.act,id=el.dataset.id;
+  const h=S.habits.find(x=>x.id===id),t=S.todos.find(x=>x.id===id);
+  switch(a){
+    case 'habit': if(long)return calSheet(h); {const d=today();if(h.log[d])delete h.log[d];else{h.log[d]=1;const s=streak(h);if(s>1&&s%7===0)toast(`🔥 ${s}-day streak!`)}save();render();} break;
+    case 'habitCal': calSheet(h);break;
+    case 'todo': if(long)return todoSheet(t); t.doneOn=t.doneOn?null:today();save();render();if(t.doneOn)toast('Done ✓');break;
+    case 'addHabit': habitSheet();break;
+    case 'addTodo': todoSheet();break;
+    case 'sample': const go=()=>{sample();render();toast('Sample data loaded')};(S.habits.length||S.todos.length)?confirmBox('Replace your current habits and to-dos with sample data?','Replace',go):go();break;
+    case 'reset': confirmBox('Erase all habits and to-dos? Export a backup first if you want to keep them.','Erase all',()=>{const st=S.settings;S=blank();S.settings=st;save();toast('All data cleared')});break;
+    case 'importBundled': confirmBox('Importing replaces all habits and to-dos on this r1 with your phone backup. Continue?','Import',async()=>{try{toast(await importFromUrl('stride-backup.json?'+Date.now()));render()}catch(e){toast('No backup found next to the app yet')}});break;
+    case 'importUrl': urlSheet();break;
+    case 'importFile': $('#file').click();break;
+    case 'exportView': exportSheet();break;
+    case 'cats': catsSheet();break;
+  }
+}
+// tap + long-press on list items
+let pressT=null,longFired=false;
+$('#main').addEventListener('pointerdown',e=>{const el=e.target.closest('[data-act]');if(!el)return;longFired=false;pressT=setTimeout(()=>{longFired=true;ui.sel=items.indexOf(el);act(el,true)},550)});
+['pointerup','pointerleave','pointercancel'].forEach(ev=>$('#main').addEventListener(ev,()=>clearTimeout(pressT)));
+$('#main').addEventListener('click',e=>{
+  const f=e.target.closest('[data-filter]');if(f){ui.todoFilter=f.dataset.filter;ui.sel=0;return render()}
+  const th=e.target.closest('[data-theme]');if(th){S.settings.theme=th.dataset.theme;save();return render()}
+  const fo=e.target.closest('[data-font]');if(fo){S.settings.font=fo.dataset.font;save();return render()}
+  const el=e.target.closest('[data-act]');if(!el||longFired)return;ui.sel=items.indexOf(el);act(el,false)});
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ui.view=b.dataset.v;ui.sel=0;$('#main').scrollTop=0;render()});
+$('#file').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{toast(importData(JSON.parse(await f.text())));render()}catch(err){toast('That file is not a Stride backup')}});
+
+/* ---------- r1 hardware: scroll wheel + side button ---------- */
+const VIEWS=['today','todos','stats','more'];
+function wheel(dir){if(sheet.classList.contains('on')){sheet.scrollTop+=dir*40;return}
+  if(!items.length)return;ui.sel=Math.max(0,Math.min(items.length-1,ui.sel+dir));highlight()}
+function side(){if(sheet.classList.contains('on')){const b=sheet.querySelector('#hOk,#tOk,#cYes,#uOk,#cX,#eX');if(b)b.click();return}
+  const el=items[ui.sel];if(el)act(el,false)}
+function longSide(){if(sheet.classList.contains('on'))return closeSheet();ui.view=VIEWS[(VIEWS.indexOf(ui.view)+1)%VIEWS.length];ui.sel=0;$('#main').scrollTop=0;render()}
+window.addEventListener('scrollDown',()=>wheel(1));
+window.addEventListener('scrollUp',()=>wheel(-1));
+window.addEventListener('sideClick',side);
+window.addEventListener('longPressEnd',longSide);
+// keyboard equivalents for testing in a desktop browser
+window.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select'))return;
+  if(e.key==='ArrowDown')wheel(1);else if(e.key==='ArrowUp')wheel(-1);else if(e.key===' ')side();else if(e.key==='Tab'){e.preventDefault();longSide()}});
+
+/* ---------- start ---------- */
+(async()=>{const d=await Store.load();if(d&&Array.isArray(d.habits)){S=Object.assign(blank(),d);S.settings=Object.assign(blank().settings,d.settings||{})}render();
+  // auto-midnight refresh
+  let last=today();setInterval(()=>{if(today()!==last){last=today();render()}},60000)})();
+</script>
+</body>
+</html>
