@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=240, height=282, initial-scale=1, user-scalable=no">
+<title>TimeDeck</title>
+<link rel="icon" href="assets/icon.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <button id="back" class="hdr hidden" aria-label="Back">‹</button>
+    <span id="title">TimeDeck</span>
+    <button id="gear" class="hdr" aria-label="Settings">⚙</button>
+  </header>
+  <main id="main"></main>
+  <div id="toast" role="status"></div>
+  <div id="flash"></div>
+  <div id="rate" class="overlay hidden" role="dialog" aria-label="Rate effectiveness">
+    <div class="sheet">
+      <div class="rt-q" id="rt-q">How effective was it?</div>
+      <div class="rt-sub" id="rt-sub"></div>
+      <div class="rt-val" id="rt-val">7</div>
+      <input type="range" id="rt-range" min="0" max="10" step="1" value="7">
+      <div class="rt-scale"><span>0 · not at all</span><span>10 · fully</span></div>
+      <div class="ctrl"><button id="rt-skip">Skip</button><button id="rt-save" class="primary">Save</button></div>
+      <div class="muted center" id="rt-more"></div>
+    </div>
+  </div>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
