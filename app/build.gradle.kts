@@ -36,6 +36,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Lets an Android Studio build sit next to the released app instead of clashing with it.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            resValue("string", "app_name", "ReadShelf (dev)")
+        }
         release {
             isMinifyEnabled = false
             val rel = signingConfigs.getByName("release")
