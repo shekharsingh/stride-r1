@@ -20,6 +20,7 @@ import app.readshelf.update.AppUpdater
 import app.readshelf.ui.theme.Appearance
 import app.readshelf.ui.theme.AppearanceStore
 import app.readshelf.update.UpdateInfo
+import app.readshelf.data.ai.AiSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -167,14 +168,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteQuote(q: app.readshelf.data.db.Quote) = viewModelScope.launch { repo.deleteQuote(q) }
 
     // ---------- AI summaries and Notion ----------
-    val ai: StateFlow<app.readshelf.data.ai.AiSettings> = sl.aiNotion.store.flow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, app.readshelf.data.ai.AiSettings())
+    val ai: StateFlow<AiSettings> = sl.aiNotion.store.flow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AiSettings())
     val aiBusy = MutableStateFlow<Set<String>>(emptySet())
     val aiProgress = MutableStateFlow<String?>(null)
     val notionProgress = MutableStateFlow<String?>(null)
     private var aiJob: kotlinx.coroutines.Job? = null
 
-    fun saveAi(s: app.readshelf.data.ai.AiSettings) = viewModelScope.launch { sl.aiNotion.store.save(s); message.value = "Saved" }
+    fun saveAi(s: AiSettings) = viewModelScope.launch { sl.aiNotion.store.save(s); message.value = "Saved" }
 
     fun summarise(id: String) = viewModelScope.launch {
         aiBusy.value = aiBusy.value + id
