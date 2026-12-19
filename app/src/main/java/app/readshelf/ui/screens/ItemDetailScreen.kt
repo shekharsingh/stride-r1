@@ -134,7 +134,7 @@ fun ItemDetailScreen(vm: AppViewModel, id: String, back: () -> Unit, edit: () ->
                 val df = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
                 Row {
                     Column(Modifier.weight(1f)) {
-                        Text(df.format(Date(ss.startedAt)) + if (ss.source == "r1") "  · via R1" else "", style = MaterialTheme.typography.bodyMedium)
+                        Text(df.format(Date(ss.startedAt)) + when (ss.source) { "r1" -> "  · via R1"; "kindle" -> "  · via Kindle"; "kobo" -> "  · via Kobo"; else -> "" }, style = MaterialTheme.typography.bodyMedium)
                         val from = ss.startPage?.let { "p.$it" } ?: ss.startPercent?.let { "%.0f%%".format(it) } ?: "?"
                         val to = ss.endPage?.let { "p.$it" } ?: ss.endPercent?.let { "%.0f%%".format(it) } ?: if (ss.isOpen) "…" else "?"
                         val mins = Analytics.durationMs(ss)?.let { " · ${it / 60000} min" } ?: " · in progress"

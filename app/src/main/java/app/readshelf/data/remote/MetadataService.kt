@@ -65,6 +65,16 @@ object MetadataService {
         }.distinctBy { it.title.lowercase() + "|" + it.source + "|" + (it.isbn13 ?: it.publishedDate ?: "") }
     }
 
+    /** Free-text search (e.g. words read off a cover photo, mixing title and author). */
+    suspend fun searchFreeText(text: String, kind: ItemKind): List<MetadataCandidate> = coroutineScope {
+        val q = text.trim()
+        if (q.isEmpty()) return@coroutineScope emptyList()
+        if (kind == ItemKind.GAME) return@coroutineScope wikipedia(q, " (video game)") + wikipedia(q)
+        val g = async { googleBooks(q, printType = if (kind == ItemKind.MAGAZINE) "magazines" else "books") }
+        val o = async { if (kind == ItemKind.BOOK) openLibrary("q=${enc(q)}") else emptyList() }
+        (g.await() + o.await()).distinctBy { it.title.lowercase() + "|" + (it.authors.firstOrNull() ?: "") }
+    }
+
     suspend fun byIsbn(isbn: String): List<MetadataCandidate> = coroutineScope {
         val clean = isbn.filter { it.isDigit() || it == 'X' || it == 'x' }
         val g = async { googleBooks("isbn:$clean") }

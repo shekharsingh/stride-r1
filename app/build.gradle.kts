@@ -85,6 +85,7 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.work.runtime)
     implementation(libs.code.scanner)
+    implementation(libs.text.recognition)
     implementation(libs.datastore)
     testImplementation(libs.junit)
 }

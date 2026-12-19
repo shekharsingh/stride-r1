@@ -1,6 +1,10 @@
 package app.readshelf.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.material3.CircularProgressIndicator
+import app.readshelf.data.external.ImportKind
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +63,7 @@ fun SettingsScreen(vm: AppViewModel) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
         AppearanceSection(vm)
+        ExternalSection(vm)
         SectionCard("Sync with Rabbit R1") {
             Text("The R1 agent and this app share a reading log stored in a private GitHub repo. " +
                 "Create a fine-grained token with Contents read and write access to that repo (and to the app repo for updates).",
@@ -127,6 +132,44 @@ private fun AppearanceSection(vm: AppViewModel) {
         Text("Library view", style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             LibraryView.entries.forEach { v -> FilterChip(a.libraryView == v, { vm.setAppearance(a.copy(libraryView = v)) }, { Text(v.label) }) }
+        }
+    }
+}
+
+@Composable
+private fun ExternalSection(vm: AppViewModel) {
+    val busy by vm.importing.collectAsState()
+    var pending by remember { mutableStateOf<ImportKind?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val k = pending
+        if (uri != null && k != null) vm.import(k, uri)
+        pending = null
+    }
+    fun pick(k: ImportKind) { pending = k; picker.launch(arrayOf("*/*")) }
+
+    SectionCard("Kindle and Kobo") {
+        Text("Neither Amazon nor Kobo lets other apps sign in to read your progress, so ReadShelf imports the files " +
+            "they give you. Re-importing a newer file only adds what changed.", style = MaterialTheme.typography.bodySmall)
+
+        Text("Kindle reading history", style = MaterialTheme.typography.labelLarge)
+        Text("On amazon.com go to Account → Request your data, choose Kindle, and download the ZIP Amazon emails you " +
+            "(it can take a few days). Pick that ZIP here. Each reading session comes in with its start and end time.",
+            style = MaterialTheme.typography.bodySmall)
+        OutlinedButton({ pick(ImportKind.KINDLE_EXPORT) }, enabled = !busy) { Text("Import Amazon Kindle export") }
+
+        Text("Kindle e-reader highlights", style = MaterialTheme.typography.labelLarge)
+        Text("Plug your Kindle into the phone or a PC and copy documents/My Clippings.txt. It adds every book you've " +
+            "highlighted, marked as reading.", style = MaterialTheme.typography.bodySmall)
+        OutlinedButton({ pick(ImportKind.KINDLE_CLIPPINGS) }, enabled = !busy) { Text("Import My Clippings.txt") }
+
+        Text("Kobo e-reader", style = MaterialTheme.typography.labelLarge)
+        Text("Plug your Kobo in, show hidden files, and copy .kobo/KoboReader.sqlite. It brings in every book with its " +
+            "% read, finished status, last read date and time spent.", style = MaterialTheme.typography.bodySmall)
+        OutlinedButton({ pick(ImportKind.KOBO_DATABASE) }, enabled = !busy) { Text("Import KoboReader.sqlite") }
+
+        if (busy) Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            Text("  Importing and fetching covers…", style = MaterialTheme.typography.labelMedium)
         }
     }
 }

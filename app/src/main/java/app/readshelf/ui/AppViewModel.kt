@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.readshelf.ServiceLocator
 import app.readshelf.data.SyncSettings
 import app.readshelf.data.db.ItemFormat
+import app.readshelf.data.external.ImportKind
 import app.readshelf.data.db.ItemKind
 import app.readshelf.data.db.LibraryItem
 import app.readshelf.data.db.Ownership
@@ -125,6 +126,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val info = update.value ?: return@launch
         AppUpdater.downloadAndInstall(getApplication(), info, settings.value.token)
             .onFailure { message.value = it.message }
+    }
+
+    val importing = MutableStateFlow(false)
+    fun import(kind: ImportKind, uri: android.net.Uri) = viewModelScope.launch {
+        importing.value = true
+        message.value = sl.importer.import(kind, uri).fold({ it }, { "Import failed: ${it.message}" })
+        importing.value = false
     }
 
     fun saveSettings(s: SyncSettings) = viewModelScope.launch { sl.settings.save(s); message.value = "Saved" }

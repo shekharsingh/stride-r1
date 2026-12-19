@@ -11,6 +11,7 @@ class ServiceLocator private constructor(context: Context) {
     val repo = LibraryRepository(db)
     val settings = SettingsStore(context)
     val sync = GitHubSync(db, repo, settings)
+    val importer = app.readshelf.data.external.ImportService(context, db, repo)
 
     companion object {
         @Volatile private var instance: ServiceLocator? = null

@@ -1,6 +1,15 @@
 package app.readshelf.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.core.content.FileProvider
+import app.readshelf.data.remote.CoverPhoto
+import java.io.File
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,7 +67,7 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun EditItemScreen(vm: AppViewModel, id: String?, done: (String?) -> Unit) {
     val items by vm.items.collectAsState()
@@ -76,6 +85,33 @@ fun EditItemScreen(vm: AppViewModel, id: String?, done: (String?) -> Unit) {
         searching = false
         if (candidates.isEmpty()) status = "Nothing found online. You can fill the details in yourself."
         else if (byIsbn != null) { draft = draft.applyCandidate(candidates.first()); candidates = emptyList() }
+    }
+
+    // Photo of a cover or spine -> on-device text recognition -> online search.
+    var photoUri by remember { mutableStateOf<Uri?>(null) }
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val u = photoUri
+        if (ok && u != null) scope.launch {
+            searching = true; status = "Reading the photo…"; candidates = emptyList()
+            val pt = CoverPhoto.read(context, u)
+            when {
+                pt == null -> status = "Couldn't read any text. Try again closer, with the title filling the frame."
+                pt.isbn != null -> { draft = draft.copy(isbn13 = pt.isbn); searching = false; lookup(pt.isbn); return@launch }
+                else -> {
+                    candidates = MetadataService.searchFreeText(pt.query, draft.kind)
+                    status = if (candidates.isEmpty()) "Read “${pt.query}” but found nothing online. Edit the title and tap Find."
+                        else "Read “${pt.query}” from the photo. Pick the right one:"
+                    if (draft.title.isBlank()) draft = draft.copy(title = pt.query)
+                }
+            }
+            searching = false
+        }
+    }
+    fun photo() {
+        val dir = File(context.cacheDir, "photos").apply { mkdirs() }
+        val u = FileProvider.getUriForFile(context, "${context.packageName}.files", File(dir, "cover.jpg"))
+        photoUri = u
+        runCatching { takePhoto.launch(u) }.onFailure { status = "No camera app available" }
     }
 
     fun scan() {
@@ -111,8 +147,11 @@ fun EditItemScreen(vm: AppViewModel, id: String?, done: (String?) -> Unit) {
             OutlinedTextField(draft.title, { draft = draft.copy(title = it) }, Modifier.fillMaxWidth().testTag("title"),
                 label = { Text("Title") }, singleLine = true,
                 trailingIcon = { IconButton({ lookup() }, enabled = draft.title.isNotBlank()) { Icon(Icons.Default.Search, "Find online") } })
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button({ lookup() }, Modifier.testTag("find"), enabled = draft.title.isNotBlank()) { Text("Find cover & details") }
+                OutlinedButton(::photo, Modifier.testTag("photo")) {
+                    Icon(Icons.Default.PhotoCamera, null); Spacer(Modifier.width(6.dp)); Text("Photo of cover")
+                }
                 if (draft.kind != ItemKind.GAME) OutlinedButton(::scan) {
                     Icon(Icons.Default.QrCodeScanner, null); Spacer(Modifier.width(6.dp)); Text("Scan ISBN")
                 }
