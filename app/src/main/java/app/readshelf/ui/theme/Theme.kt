@@ -10,6 +10,8 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
@@ -50,6 +52,15 @@ private fun Typography.with(a: Appearance): Typography {
     )
 }
 
+/** Multi-colour palette for charts and tiles, and the colours of the dashboard's gradient. */
+data class Palette(val colors: List<Color>, val gradient: List<Color>) {
+    operator fun get(i: Int): Color = colors[((i % colors.size) + colors.size) % colors.size]
+}
+
+val LocalPalette = staticCompositionLocalOf {
+    Palette(listOf(Color(0xFFFF4D06), Color(0xFFFF8F00), Color(0xFFFFC400)), listOf(Color(0xFFFF4D06), Color(0xFFFF8F00)))
+}
+
 @Composable
 fun ReadShelfTheme(appearance: Appearance = Appearance(), content: @Composable () -> Unit) {
     val dark = when (appearance.dark) {
@@ -65,5 +76,13 @@ fun ReadShelfTheme(appearance: Appearance = Appearance(), content: @Composable (
         background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black,
         surfaceContainerLow = Color(0xFF0A0A0A),
     ) else base
-    MaterialTheme(colorScheme = colors, typography = Typography().with(appearance), content = content)
+    val raw = if (appearance.theme == AppTheme.System) listOf(colors.primary, colors.tertiary, colors.secondary,
+        lerp(colors.primary, colors.tertiary, 0.5f), lerp(colors.secondary, colors.primary, 0.5f))
+        else appearance.theme.palette
+    val chart = if (dark) raw.map { lerp(it, Color.White, 0.12f) } else raw
+    val gradient = if (appearance.theme.multi) raw.take(3)
+        else listOf(colors.primary, lerp(colors.primary, raw.getOrElse(1) { colors.tertiary }, 0.7f))
+    CompositionLocalProvider(LocalPalette provides Palette(chart, gradient)) {
+        MaterialTheme(colorScheme = colors, typography = Typography().with(appearance), content = content)
+    }
 }

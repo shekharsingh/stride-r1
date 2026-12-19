@@ -146,8 +146,8 @@ fun StarRating(halfStars: Int?, size: Dp = 32.dp, onChange: ((Int?) -> Unit)? = 
 
 /** Circular progress with a label inside. */
 @Composable
-fun Ring(fraction: Float, label: String, sub: String, modifier: Modifier = Modifier.size(96.dp)) {
-    val color = MaterialTheme.colorScheme.primary
+fun Ring(fraction: Float, label: String, sub: String, modifier: Modifier = Modifier.size(96.dp),
+         color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary) {
     val track = MaterialTheme.colorScheme.surfaceVariant
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {

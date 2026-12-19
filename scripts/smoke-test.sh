@@ -65,7 +65,11 @@ adb shell input keyevent KEYCODE_BACK; sleep 1
 tap tab-dashboard && shot 16-dashboard 5
 scroll; shot 16b-dashboard-goals 2
 scroll; shot 16c-dashboard-calendar 2
-scroll; shot 16d-dashboard-year 2
+scroll; shot 16d-dashboard-when 2
+scroll; shot 16e-dashboard-glance 2
+scroll; shot 16f-dashboard-genres 2
+scroll; shot 16g-dashboard-facts 2
+scroll; shot 16h-dashboard-year 2
 tap tab-settings && shot 17-settings 2
 scroll; shot 17b-settings 2
 scroll; shot 17c-settings-data 2
@@ -74,6 +78,12 @@ tap tab-library; tap tab-settings
 tap theme-Ocean && sleep 1 && tap font-Serif && shot 18-settings-ocean 2
 tap tab-dashboard && shot 19-dashboard-ocean 4
 tap tab-settings && tap theme-Sakura && tap tab-dashboard && shot 20-dashboard-sakura 4
+tap tab-settings && tap theme-Sunset && tap tab-dashboard && shot 21-dashboard-sunset 4
+scroll; shot 21b-sunset-tiles 2
+scroll; shot 21c-sunset-charts 2
+tap tab-settings && tap theme-Galaxy && tap tab-dashboard && shot 22-dashboard-galaxy 4
+scroll; scroll; shot 22b-galaxy-charts 2
+tap tab-settings && tap theme-Rainbow && tap tab-dashboard && scroll; scroll; scroll; shot 23-rainbow-charts 2
 
 adb logcat -d > "$OUT/logcat.txt"
 if grep -q "FATAL EXCEPTION" "$OUT/logcat.txt"; then

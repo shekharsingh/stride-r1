@@ -111,12 +111,14 @@ private fun AppearanceSection(vm: AppViewModel) {
     val a by vm.appearance.collectAsState()
     SectionCard("Appearance") {
         Text("Theme", style = MaterialTheme.typography.labelLarge)
+        Text("Multi-colour themes (Sunset to Berry) colour every chart and tile differently.", style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppTheme.entries.forEach { t ->
                 Column(Modifier.clickable { vm.setAppearance(a.copy(theme = t)) }.testTag("theme-${t.name}"),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(44.dp).clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(t.seed, t.accent)))
+                        .background(if (t.multi) Brush.sweepGradient(t.palette + t.palette.first()) else Brush.linearGradient(listOf(t.seed, t.accent)))
                         .border(if (a.theme == t) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape),
                         contentAlignment = Alignment.Center) {
                         if (a.theme == t) Icon(Icons.Default.Check, null, tint = Color.White)
