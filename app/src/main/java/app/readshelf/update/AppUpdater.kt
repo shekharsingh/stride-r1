@@ -24,6 +24,7 @@ data class UpdateInfo(val versionCode: Int, val versionName: String, val assetAp
  * the app downloads it and hands it to the system installer (Android always asks the user to confirm).
  */
 object AppUpdater {
+    const val TAG_PREFIX = "readshelf-v"
     private val codeRegex = Regex("""(\d+)$""")
 
     suspend fun check(repo: String, token: String): UpdateInfo? = withContext(Dispatchers.IO) {
@@ -32,8 +33,12 @@ object AppUpdater {
             put("Accept", "application/vnd.github+json")
             if (token.isNotBlank()) put("Authorization", "Bearer $token")
         }
-        val body = Http.getString("https://api.github.com/repos/$repo/releases/latest", headers) ?: return@withContext null
-        val o = runCatching { Http.json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return@withContext null
+        // Releases are tagged "readshelf-v0.1.<build>" so they can live in a repo shared with other apps.
+        val body = Http.getString("https://api.github.com/repos/$repo/releases?per_page=30", headers) ?: return@withContext null
+        val o = runCatching { Http.json.parseToJsonElement(body) as JsonArray }.getOrNull()
+            ?.map { it.jsonObject }
+            ?.firstOrNull { it["tag_name"]?.jsonPrimitive?.contentOrNull?.startsWith(TAG_PREFIX) == true }
+            ?: return@withContext null
         val tag = o["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@withContext null
         val code = codeRegex.find(tag)?.groupValues?.get(1)?.toIntOrNull() ?: return@withContext null
         val asset = (o["assets"] as? JsonArray)?.map { it.jsonObject }
@@ -41,7 +46,7 @@ object AppUpdater {
             ?: return@withContext null
         val apiUrl = asset["url"]?.jsonPrimitive?.contentOrNull ?: return@withContext null
         if (code <= BuildConfig.VERSION_CODE) null
-        else UpdateInfo(code, tag.removePrefix("v"), apiUrl, o["body"]?.jsonPrimitive?.contentOrNull)
+        else UpdateInfo(code, tag.removePrefix(TAG_PREFIX), apiUrl, o["body"]?.jsonPrimitive?.contentOrNull)
     }
 
     suspend fun downloadAndInstall(context: Context, info: UpdateInfo, token: String): Result<Unit> = withContext(Dispatchers.IO) {

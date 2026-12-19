@@ -1,9 +1,8 @@
-name: Android build and release
+name: ReadShelf Android
 
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [readshelf-android]
   workflow_dispatch:
 
 permissions:
@@ -24,35 +23,77 @@ jobs:
         run: ./gradlew --no-daemon testDebugUnitTest
 
       - name: Restore signing key
-        if: github.event_name != 'pull_request'
         env:
-          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          KEYSTORE_B64: ${{ secrets.READSHELF_KEYSTORE_B64 }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
           else
-            echo "::warning::SIGNING_KEYSTORE_B64 secret not set; release APK will be debug-signed and self-update will not work between builds"
+            echo "::warning::READSHELF_KEYSTORE_B64 not set; APK is debug-signed, so in-app updates between builds won't install"
           fi
 
       - name: Build APK
         env:
-          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.READSHELF_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.READSHELF_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.READSHELF_KEY_PASSWORD }}
         run: ./gradlew --no-daemon assembleRelease -PversionCode=${{ github.run_number }}
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: app/build/reports/tests/
 
       - uses: actions/upload-artifact@v4
         with:
-          name: readshelf-${{ github.run_number }}
-          path: app/build/outputs/apk/release/*.apk
+          name: apk
+          path: app/build/outputs/apk/release/app-release.apk
 
+  emulator-smoke-test:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run app on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/smoke-test.sh app-release.apk shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots/
+
+  release:
+    needs: emulator-smoke-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
       - name: Publish release (self-update source)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk readshelf.apk
-          gh release create "v0.1.${{ github.run_number }}" readshelf.apk \
-            --title "ReadShelf 0.1.${{ github.run_number }}" \
-            --notes "$(git log -1 --pretty=%B)" --latest
+          cp app-release.apk readshelf.apk
+          gh release create "readshelf-v0.1.${{ github.run_number }}" readshelf.apk \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "ReadShelf Android 0.1.${{ github.run_number }}" \
+            --notes "Android app build ${{ github.run_number }}. Install readshelf.apk on your phone." \
+            --latest=false

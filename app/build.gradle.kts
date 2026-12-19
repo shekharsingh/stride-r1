@@ -20,7 +20,7 @@ android {
         versionCode = ciVersionCode
         versionName = "0.1.$ciVersionCode"
         // Repo the app checks for new releases (owner/name). Overridable in Settings.
-        buildConfigField("String", "UPDATE_REPO", "\"shekharsingh/readshelf-android\"")
+        buildConfigField("String", "UPDATE_REPO", "\"shekharsingh/stride-r1\"")
     }
 
     signingConfigs {
