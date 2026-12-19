@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shekharsingh.github.io/stride-r1/reading/schema/reading-log.schema.json",
+  "title": "Reading log (sync/reading-log.json)",
+  "type": "object",
+  "required": ["schemaVersion", "updatedAt", "items", "sessions"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "kind", "updatedAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "author": { "type": ["string", "null"] },
+          "kind": { "enum": ["BOOK", "MAGAZINE", "GAME"] },
+          "totalPages": { "type": ["integer", "null"] },
+          "genre": { "type": ["string", "null"] },
+          "subjects": { "type": "array", "items": { "type": "string" } },
+          "format": { "enum": ["DIGITAL", "PHYSICAL", null] },
+          "ownership": { "enum": ["OWNED", "BORROWED", null] },
+          "isbn": { "type": ["string", "null"] },
+          "coverUrl": { "type": ["string", "null"] },
+          "publisher": { "type": ["string", "null"] },
+          "publishedYear": { "type": ["integer", "null"] },
+          "status": { "enum": ["WANT", "READING", "FINISHED", "ABANDONED"] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "deleted": { "type": "boolean" }
+        }
+      }
+    },
+    "sessions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "itemId", "itemTitle", "startedAt", "updatedAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "itemId": { "type": "string" },
+          "itemTitle": { "type": "string" },
+          "startedAt": { "type": "string", "format": "date-time" },
+          "endedAt": { "type": ["string", "null"], "format": "date-time" },
+          "startPage": { "type": ["integer", "null"] },
+          "endPage": { "type": ["integer", "null"] },
+          "startPercent": { "type": ["number", "null"] },
+          "endPercent": { "type": ["number", "null"] },
+          "source": { "enum": ["r1", "android"] },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "deleted": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

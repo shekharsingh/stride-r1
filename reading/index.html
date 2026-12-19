@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=240, height=282, initial-scale=1, user-scalable=no">
+<title>Reading Tracker</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <span id="viewTitle">Talk</span>
+    <span id="syncDot" title="sync status"></span>
+  </header>
+
+  <main>
+    <!-- Talk -->
+    <section id="v-talk" class="view active">
+      <button id="mic" aria-label="Hold to talk"><span id="micLabel">Hold side button<br>and speak</span></button>
+      <div id="heard" class="muted"></div>
+      <div id="reply"></div>
+      <form id="typeForm" autocomplete="off">
+        <input id="typeInput" placeholder="or type: start Dune p 40">
+        <button>↵</button>
+      </form>
+    </section>
+
+    <!-- Open sessions -->
+    <section id="v-open" class="view"><div id="openList" class="list"></div></section>
+
+    <!-- Library / titles -->
+    <section id="v-titles" class="view"><div id="titleList" class="list"></div></section>
+
+    <!-- Item detail -->
+    <section id="v-item" class="view"><div id="itemDetail"></div></section>
+
+    <!-- Stats -->
+    <section id="v-stats" class="view"><div id="statsBody"></div></section>
+
+    <!-- Suggestions -->
+    <section id="v-suggest" class="view">
+      <div id="suggestBody"></div>
+      <button id="moreIdeas" class="wide">Ask r1 for new ideas</button>
+      <div id="llmIdeas"></div>
+    </section>
+
+    <!-- Settings -->
+    <section id="v-settings" class="view">
+      <form id="settingsForm" autocomplete="off">
+        <h4>GitHub sync</h4>
+        <label>Owner <input name="owner" placeholder="shekharsingh"></label>
+        <label>Data repo <input name="repo" placeholder="reading-data"></label>
+        <label>Token <input name="token" type="password" placeholder="fine-grained PAT"></label>
+        <h4>Speech to text (optional)</h4>
+        <label>Endpoint <input name="sttEndpoint" placeholder="https://api.openai.com/v1/audio/transcriptions"></label>
+        <label>Key <input name="sttKey" type="password"></label>
+        <label>Model <input name="sttModel" placeholder="whisper-1"></label>
+        <h4>Behaviour</h4>
+        <label class="row"><input type="checkbox" name="speakReplies"> Speak replies</label>
+        <label class="row"><input type="checkbox" name="autoLookup"> Look up book details</label>
+        <label>Cap session at (h) <input name="maxSessionHours" type="number" min="1" max="24"></label>
+        <button class="wide">Save</button>
+        <button type="button" id="syncNow" class="wide">Sync now</button>
+        <div id="settingsMsg" class="muted"></div>
+      </form>
+    </section>
+  </main>
+
+  <nav>
+    <button data-view="talk" class="on">🎙</button>
+    <button data-view="open">⏱</button>
+    <button data-view="titles">📚</button>
+    <button data-view="stats">📈</button>
+    <button data-view="suggest">💡</button>
+    <button data-view="settings">⚙</button>
+  </nav>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
