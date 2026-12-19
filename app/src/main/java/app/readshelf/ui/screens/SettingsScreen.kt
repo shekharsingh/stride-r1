@@ -1,0 +1,67 @@
+package app.readshelf.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import app.readshelf.BuildConfig
+import app.readshelf.ui.AppViewModel
+import app.readshelf.ui.SectionCard
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+fun SettingsScreen(vm: AppViewModel) {
+    val saved by vm.settings.collectAsState()
+    var s by remember { mutableStateOf(saved) }
+    LaunchedEffect(saved.repo, saved.token, saved.path, saved.branch, saved.updateRepo) { s = saved.copy() }
+
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Settings", style = MaterialTheme.typography.headlineMedium)
+        SectionCard("Sync with Rabbit R1") {
+            Text("The R1 agent and this app share a reading log stored in a private GitHub repo. " +
+                "Create a fine-grained token with Contents read and write access to that repo (and to the app repo for updates).",
+                style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(s.repo, { s = s.copy(repo = it) }, Modifier.fillMaxWidth(), label = { Text("Data repo (owner/name)") }, singleLine = true)
+            OutlinedTextField(s.path, { s = s.copy(path = it) }, Modifier.fillMaxWidth(), label = { Text("File path") }, singleLine = true)
+            OutlinedTextField(s.branch, { s = s.copy(branch = it) }, Modifier.fillMaxWidth(), label = { Text("Branch") }, singleLine = true)
+            OutlinedTextField(s.token, { s = s.copy(token = it) }, Modifier.fillMaxWidth(), label = { Text("GitHub token") },
+                singleLine = true, visualTransformation = PasswordVisualTransformation())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({ vm.saveSettings(s) }) { Text("Save") }
+                OutlinedButton({ vm.syncNow() }, enabled = saved.configured) { Text("Sync now") }
+            }
+            if (saved.lastSyncAt > 0) Text(
+                "Last sync ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(saved.lastSyncAt))}: ${saved.lastSyncResult}",
+                style = MaterialTheme.typography.labelSmall,
+            )
+            Text("Syncs automatically every 30 minutes when online.", style = MaterialTheme.typography.labelSmall)
+        }
+        SectionCard("App updates") {
+            Text("Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})")
+            OutlinedTextField(s.updateRepo, { s = s.copy(updateRepo = it) }, Modifier.fillMaxWidth(),
+                label = { Text("App repo (owner/name)") }, singleLine = true)
+            Button({ vm.saveSettings(s); vm.checkUpdate(manual = true) }) { Text("Check for updates") }
+            Text("New builds are published to GitHub Releases automatically; the app checks on launch.",
+                style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}

@@ -1,0 +1,179 @@
+package app.readshelf.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import app.readshelf.data.LibraryRepository
+import app.readshelf.data.applyCandidate
+import app.readshelf.data.db.ItemFormat
+import app.readshelf.data.db.ItemKind
+import app.readshelf.data.db.LibraryItem
+import app.readshelf.data.db.Ownership
+import app.readshelf.data.db.ReadStatus
+import app.readshelf.data.remote.MetadataCandidate
+import app.readshelf.data.remote.MetadataService
+import app.readshelf.ui.AppViewModel
+import app.readshelf.ui.Cover
+import app.readshelf.ui.label
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditItemScreen(vm: AppViewModel, id: String?, done: (String?) -> Unit) {
+    val items by vm.items.collectAsState()
+    val original = remember(id) { id?.let { i -> items.firstOrNull { it.id == i } } }
+    var draft by remember(id) { mutableStateOf(original ?: LibraryRepository.newItem("", ItemKind.BOOK)) }
+    var candidates by remember { mutableStateOf<List<MetadataCandidate>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    fun lookup(byIsbn: String? = null) = scope.launch {
+        searching = true; status = null
+        candidates = if (byIsbn != null) MetadataService.byIsbn(byIsbn) else MetadataService.search(draft.title, draft.kind)
+        searching = false
+        if (candidates.isEmpty()) status = "Nothing found online. You can fill the details in yourself."
+        else if (byIsbn != null) { draft = draft.applyCandidate(candidates.first()); candidates = emptyList() }
+    }
+
+    fun scan() {
+        val opts = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom().build()
+        GmsBarcodeScanning.getClient(context, opts).startScan()
+            .addOnSuccessListener { code ->
+                val raw = code.rawValue.orEmpty()
+                val digits = raw.filter { it.isDigit() || it == 'X' }
+                val isbn = Regex("""97[89]\d{10}""").find(digits)?.value
+                    ?: digits.takeIf { it.length == 10 || it.length == 13 }
+                if (isbn != null) {
+                    draft = if (isbn.length == 13) draft.copy(isbn13 = isbn) else draft.copy(isbn10 = isbn)
+                    lookup(isbn)
+                } else status = "That code isn't an ISBN ($raw)"
+            }
+            .addOnFailureListener { status = "Scanner unavailable: ${it.message}" }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(if (original == null) "Add to library" else "Edit") },
+            navigationIcon = { IconButton({ done(null) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } },
+            actions = {
+                TextButton(enabled = draft.title.isNotBlank(), onClick = { vm.save(draft); done(draft.id) }) { Text("Save") }
+            },
+        )
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ItemKind.entries.forEach { k -> FilterChip(draft.kind == k, { draft = draft.copy(kind = k) }, { Text(k.label()) }) }
+            }
+            OutlinedTextField(draft.title, { draft = draft.copy(title = it) }, Modifier.fillMaxWidth(),
+                label = { Text("Title") }, singleLine = true,
+                trailingIcon = { IconButton({ lookup() }, enabled = draft.title.isNotBlank()) { Icon(Icons.Default.Search, "Find online") } })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({ lookup() }, enabled = draft.title.isNotBlank()) { Text("Find cover & details") }
+                if (draft.kind != ItemKind.GAME) OutlinedButton(::scan) {
+                    Icon(Icons.Default.QrCodeScanner, null); Spacer(Modifier.width(6.dp)); Text("Scan ISBN")
+                }
+            }
+            if (searching) CircularProgressIndicator()
+            status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            candidates.take(8).forEach { c ->
+                Row(Modifier.fillMaxWidth().clickable { draft = draft.applyCandidate(c); candidates = emptyList() }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Cover(c.coverUrl, draft.kind, 40.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(c.title, style = MaterialTheme.typography.titleSmall)
+                        Text(listOfNotNull(c.authors.joinToString().ifEmpty { null }, c.publishedDate, c.source).joinToString(" · "),
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Cover(draft, 72.dp)
+                Spacer(Modifier.width(12.dp))
+                OutlinedTextField(draft.coverUrl.orEmpty(), { draft = draft.copy(coverUrl = it.ifBlank { null }) },
+                    Modifier.weight(1f), label = { Text("Cover image URL") }, singleLine = true)
+            }
+            Field("Subtitle", draft.subtitle) { draft = draft.copy(subtitle = it) }
+            Field("Authors (comma separated)", draft.authors) { draft = draft.copy(authors = it) }
+            Field("Genres (comma separated)", draft.genres) { draft = draft.copy(genres = it) }
+            Field(if (draft.kind == ItemKind.GAME) "Platform" else "Edition / issue", draft.edition) { draft = draft.copy(edition = it) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field("ISBN-13", draft.isbn13, Modifier.weight(1f), KeyboardType.Number) { draft = draft.copy(isbn13 = it) }
+                Field("Pages", draft.pageCount?.toString(), Modifier.weight(1f), KeyboardType.Number) {
+                    draft = draft.copy(pageCount = it?.toIntOrNull())
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field("Publisher", draft.publisher, Modifier.weight(1f)) { draft = draft.copy(publisher = it) }
+                Field("Published", draft.publishedDate, Modifier.weight(1f)) { draft = draft.copy(publishedDate = it) }
+            }
+            Text("Format", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ItemFormat.entries.forEach { x -> FilterChip(draft.format == x, { draft = draft.copy(format = x) }, { Text(x.label()) }) }
+            }
+            Text("Ownership", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Ownership.entries.forEach { x -> FilterChip(draft.ownership == x, { draft = draft.copy(ownership = x) }, { Text(x.label()) }) }
+            }
+            if (draft.ownership == Ownership.BORROWED) Field("Borrowed from", draft.borrowedFrom) { draft = draft.copy(borrowedFrom = it) }
+            Text("Status", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ReadStatus.entries.forEach { x -> FilterChip(draft.status == x, { draft = draft.copy(status = x) }, { Text(x.label()) }) }
+            }
+            Field(if (draft.format == ItemFormat.DIGITAL) "Where (Kindle, app…)" else "Shelf / location", draft.location) { draft = draft.copy(location = it) }
+            Field("Notes", draft.notes, singleLine = false) { draft = draft.copy(notes = it) }
+            Field("Description", draft.description, singleLine = false) { draft = draft.copy(description = it) }
+            Spacer(Modifier.padding(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun Field(
+    label: String, value: String?, modifier: Modifier = Modifier.fillMaxWidth(),
+    keyboard: KeyboardType = KeyboardType.Text, singleLine: Boolean = true, onChange: (String?) -> Unit,
+) = OutlinedTextField(value.orEmpty(), { onChange(it.ifBlank { null }) }, modifier, label = { Text(label) },
+    singleLine = singleLine, keyboardOptions = KeyboardOptions(keyboardType = keyboard))

@@ -1,0 +1,122 @@
+package app.readshelf.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.readshelf.ServiceLocator
+import app.readshelf.data.SyncSettings
+import app.readshelf.data.db.ItemFormat
+import app.readshelf.data.db.ItemKind
+import app.readshelf.data.db.LibraryItem
+import app.readshelf.data.db.Ownership
+import app.readshelf.data.db.ReadStatus
+import app.readshelf.data.db.ReadingSession
+import app.readshelf.data.remote.MetadataCandidate
+import app.readshelf.data.remote.MetadataService
+import app.readshelf.domain.Analytics
+import app.readshelf.update.AppUpdater
+import app.readshelf.update.UpdateInfo
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+enum class SortBy { RECENT, TITLE, AUTHOR, PROGRESS }
+
+data class LibraryFilter(
+    val query: String = "",
+    val kinds: Set<ItemKind> = emptySet(),
+    val format: ItemFormat? = null,
+    val ownership: Ownership? = null,
+    val status: ReadStatus? = null,
+    val genre: String? = null,
+    val author: String? = null,
+    val sort: SortBy = SortBy.RECENT,
+)
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    private val sl = ServiceLocator.get(app)
+    val repo = sl.repo
+
+    val items: StateFlow<List<LibraryItem>> = repo.items.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val sessions: StateFlow<List<ReadingSession>> = repo.sessions.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val settings: StateFlow<SyncSettings> = sl.settings.flow.stateIn(viewModelScope, SharingStarted.Eagerly, SyncSettings())
+
+    val overall = combine(items, sessions) { i, s -> Analytics.overall(i, s) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Analytics.overall(emptyList(), emptyList()))
+    val itemStats = combine(items, sessions) { i, s -> i.associate { it.id to Analytics.itemStats(it, s) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    val recommendations = combine(items, sessions) { i, s -> Analytics.recommend(i, s) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val filter = MutableStateFlow(LibraryFilter())
+    val filtered = combine(items, filter, itemStats) { list, f, stats ->
+        val q = f.query.trim().lowercase()
+        list.filter { it ->
+            (q.isEmpty() || listOfNotNull(it.title, it.authors, it.genres, it.isbn13, it.isbn10, it.publisher)
+                .any { s -> s.lowercase().contains(q) }) &&
+                (f.kinds.isEmpty() || it.kind in f.kinds) &&
+                (f.format == null || it.format == f.format) &&
+                (f.ownership == null || it.ownership == f.ownership) &&
+                (f.status == null || it.status == f.status) &&
+                (f.genre == null || it.genreList.any { g -> g.equals(f.genre, true) }) &&
+                (f.author == null || it.authorList.any { a -> a.equals(f.author, true) })
+        }.let { l ->
+            when (f.sort) {
+                SortBy.RECENT -> l.sortedByDescending { it.updatedAt }
+                SortBy.TITLE -> l.sortedBy { it.title.lowercase() }
+                SortBy.AUTHOR -> l.sortedBy { it.authorList.firstOrNull()?.lowercase() ?: "~" }
+                SortBy.PROGRESS -> l.sortedByDescending { stats[it.id]?.progressPercent ?: -1.0 }
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val allGenres = items.map { l -> l.flatMap { it.genreList }.distinct().sorted() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val allAuthors = items.map { l -> l.flatMap { it.authorList }.distinct().sorted() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    // Online discovery based on the user's top genre.
+    val discover = MutableStateFlow<List<MetadataCandidate>>(emptyList())
+    fun loadDiscover() = viewModelScope.launch {
+        val genre = overall.value.genreMinutes.firstOrNull()?.first
+            ?: overall.value.genreCounts.firstOrNull()?.first ?: return@launch
+        discover.value = MetadataService.discover(genre, items.value.map { it.title.lowercase() }.toSet()).take(10)
+    }
+
+    // Updates
+    val update = MutableStateFlow<UpdateInfo?>(null)
+    val message = MutableStateFlow<String?>(null)
+    fun checkUpdate(manual: Boolean = false) = viewModelScope.launch {
+        val s = settings.value.let { if (it.updateRepo.isBlank()) sl.settings.current() else it }
+        val info = AppUpdater.check(s.updateRepo, s.token)
+        update.value = info
+        if (manual) message.value = if (info == null) "You're on the latest version" else "Version ${info.versionName} is available"
+    }
+    fun installUpdate() = viewModelScope.launch {
+        val info = update.value ?: return@launch
+        AppUpdater.downloadAndInstall(getApplication(), info, settings.value.token)
+            .onFailure { message.value = it.message }
+    }
+
+    fun saveSettings(s: SyncSettings) = viewModelScope.launch { sl.settings.save(s); message.value = "Saved" }
+    fun syncNow() = viewModelScope.launch {
+        message.value = "Syncing…"
+        message.value = sl.sync.sync().fold({ "Synced: $it" }, { "Sync failed: ${it.message}" })
+    }
+
+    fun save(item: LibraryItem) = viewModelScope.launch { repo.save(item) }
+    fun delete(item: LibraryItem) = viewModelScope.launch { repo.delete(item) }
+    fun deleteSession(s: ReadingSession) = viewModelScope.launch { repo.deleteSession(s) }
+    fun enrich(item: LibraryItem) = viewModelScope.launch { repo.enrich(item); message.value = "Details refreshed" }
+    fun start(item: LibraryItem, page: Int?, pct: Double?) = viewModelScope.launch { repo.startSession(item, page, pct) }
+    fun end(item: LibraryItem, page: Int?, pct: Double?) = viewModelScope.launch { repo.endSession(item, page, pct) }
+    fun quickAdd(title: String, kind: ItemKind, onDone: (String) -> Unit) = viewModelScope.launch {
+        onDone(repo.addByTitle(title, kind).id)
+    }
+
+    init { checkUpdate() }
+}
