@@ -88,8 +88,8 @@ object KindleParser {
     }
 
     private val clipDate = Regex("""Added on (.+)$""")
-    private val clipFormats = listOf("EEEE, d MMMM yyyy HH:mm:ss", "EEEE, MMMM d, yyyy h:mm:ss a", "EEEE, d MMMM yyyy H:mm:ss",
-        "EEEE, MMMM d, yyyy, h:mm:ss a").map { DateTimeFormatter.ofPattern(it, Locale.ENGLISH) }
+    // Weekday is stripped before parsing, so a mismatched weekday never drops a date.
+    private val clipFormats = listOf("d MMMM yyyy H:mm:ss", "MMMM d, yyyy h:mm:ss a", "MMMM d, yyyy, h:mm:ss a").map { DateTimeFormatter.ofPattern(it, Locale.ENGLISH) }
 
     /** Parses Kindle "My Clippings.txt". */
     fun parseClippings(text: String, zone: ZoneId = ZoneId.systemDefault()): ExternalData {
@@ -105,7 +105,7 @@ object KindleParser {
                 if (a.count { it == ',' } == 1 && !a.contains(';')) a.split(',').map { it.trim() }.reversed().joinToString(" ") else a
             }
             if (title.isEmpty()) return@forEach
-            val date = clipDate.find(lines[1])?.groupValues?.get(1)?.trim()?.let { d ->
+            val date = clipDate.find(lines[1])?.groupValues?.get(1)?.trim()?.replace(Regex("^[A-Za-z]+,\\s*"), "")?.let { d ->
                 clipFormats.firstNotNullOfOrNull { f -> runCatching { LocalDateTime.parse(d, f).atZone(zone).toInstant().toEpochMilli() }.getOrNull() }
             }
             val prev = byTitle[title.lowercase()]
