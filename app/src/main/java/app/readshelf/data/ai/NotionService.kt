@@ -134,7 +134,7 @@ class NotionService(private val token: String) {
     companion object {
         /** The 32-hex-digit id at the end of a Notion link, as a dashed UUID. */
         fun pageId(link: String): String? {
-            val hex = Regex("[0-9a-fA-F]{32}").findAll(link.substringBefore('?').replace("-", "")).lastOrNull()?.value ?: return null
+            val hex = Regex("[0-9a-fA-F]{32,}").findAll(link.substringBefore('?').replace("-", "")).lastOrNull()?.value?.takeLast(32) ?: return null
             return "${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}".lowercase()
         }
 
