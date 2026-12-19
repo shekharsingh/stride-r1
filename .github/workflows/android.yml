@@ -100,8 +100,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app-release.apk readshelf.apk
-          gh release create "readshelf-v1.1.0-b${{ github.run_number }}" readshelf.apk \
+          gh release create "readshelf-v1.2.0-b${{ github.run_number }}" readshelf.apk \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" \
-            --title "ReadShelf 1.1.0 (build ${{ github.run_number }})" \
+            --title "ReadShelf 1.2.0 (build ${{ github.run_number }})" \
             --notes "Android app build ${{ github.run_number }}. Install readshelf.apk on your phone." \
             --latest=false

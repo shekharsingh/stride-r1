@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [LibraryItem::class, ReadingSession::class, Tombstone::class, Quote::class], version = 3, exportSchema = true)
+@Database(entities = [LibraryItem::class, ReadingSession::class, Tombstone::class, Quote::class], version = 4, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun items(): ItemDao
     abstract fun sessions(): SessionDao
@@ -18,7 +18,7 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile private var instance: AppDatabase? = null
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "readshelf.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build().also { instance = it }
         }
     }
@@ -41,5 +41,12 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
                 "FOREIGN KEY(`itemId`) REFERENCES `items`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_quotes_itemId` ON `quotes` (`itemId`)")
+    }
+}
+
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        listOf("aiSummary TEXT", "aiLearnings TEXT", "aiUpdatedAt INTEGER", "notionPageId TEXT")
+            .forEach { db.execSQL("ALTER TABLE items ADD COLUMN $it") }
     }
 }

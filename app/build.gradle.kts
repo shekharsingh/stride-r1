@@ -18,7 +18,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = ciVersionCode
-        versionName = "1.1.0"
+        versionName = "1.2.0"
         // Repo the app checks for new releases (owner/name). Overridable in Settings.
         buildConfigField("String", "UPDATE_REPO", "\"shekharsingh/stride-r1\"")
     }
@@ -53,6 +53,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    packaging {
+        resources.excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/INDEX.LIST",
+            "META-INF/*.kotlin_module", "META-INF/versions/**", "META-INF/FastDoubleParser-*")
+    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -87,5 +91,7 @@ dependencies {
     implementation(libs.code.scanner)
     implementation(libs.text.recognition)
     implementation(libs.datastore)
+    // Official Anthropic SDK for the Claude summaries.
+    implementation("com.anthropic:anthropic-java:3.25.0")
     testImplementation(libs.junit)
 }

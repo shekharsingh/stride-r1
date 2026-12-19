@@ -55,6 +55,13 @@ data class LibraryItem(
     val lentAt: Long? = null,
     val finishedAt: Long? = null,
     val notes: String? = null,
+    /** AI-written summary (Claude or ChatGPT). */
+    val aiSummary: String? = null,
+    /** AI key learnings, one per line. */
+    val aiLearnings: String? = null,
+    val aiUpdatedAt: Long? = null,
+    /** The book's page in the user's Notion "Books" database. */
+    val notionPageId: String? = null,
     /** How many times the detail page was opened (for "most viewed"). */
     val viewCount: Int = 0,
     val lastViewedAt: Long? = null,
@@ -64,6 +71,7 @@ data class LibraryItem(
     val authorList: List<String> get() = authors.splitCsv()
     val genreList: List<String> get() = genres.splitCsv()
     val tagList: List<String> get() = tags.splitCsv()
+    val learningList: List<String> get() = aiLearnings?.lines()?.map { it.trim().removePrefix("- ") }?.filter { it.isNotEmpty() } ?: emptyList()
 }
 
 fun String?.splitCsv(): List<String> =

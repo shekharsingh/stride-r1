@@ -166,6 +166,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun saveQuote(q: app.readshelf.data.db.Quote) = viewModelScope.launch { repo.saveQuote(q) }
     fun deleteQuote(q: app.readshelf.data.db.Quote) = viewModelScope.launch { repo.deleteQuote(q) }
 
+    // ---------- AI summaries and Notion ----------
+    val ai: StateFlow<app.readshelf.data.ai.AiSettings> = sl.aiNotion.store.flow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, app.readshelf.data.ai.AiSettings())
+    val aiBusy = MutableStateFlow<Set<String>>(emptySet())
+    val aiProgress = MutableStateFlow<String?>(null)
+    val notionProgress = MutableStateFlow<String?>(null)
+    private var aiJob: kotlinx.coroutines.Job? = null
+
+    fun saveAi(s: app.readshelf.data.ai.AiSettings) = viewModelScope.launch { sl.aiNotion.store.save(s); message.value = "Saved" }
+
+    fun summarise(id: String) = viewModelScope.launch {
+        aiBusy.value = aiBusy.value + id
+        sl.aiNotion.summarise(id).onFailure { message.value = "AI summary failed: ${it.message}" }
+        aiBusy.value = aiBusy.value - id
+    }
+
+    fun summariseAll(onlyMissing: Boolean = true) {
+        if (aiJob?.isActive == true) return
+        aiJob = viewModelScope.launch {
+            val r = runCatching { sl.aiNotion.summariseAll(onlyMissing) { i, n, t -> aiProgress.value = "Writing $i of $n: $t" } }
+            aiProgress.value = null
+            message.value = r.fold({ it }, { "AI summaries stopped: ${it.message}" })
+        }
+    }
+
+    fun stopSummaries() { aiJob?.cancel(); aiProgress.value = null; message.value = "Stopped" }
+
+    fun syncNotion(all: Boolean = false) = viewModelScope.launch {
+        if (notionProgress.value != null) return@launch
+        notionProgress.value = "Connecting to Notion…"
+        val r = runCatching { sl.aiNotion.syncNotion(all) { i, n -> notionProgress.value = "Sending $i of $n to Notion…" } }
+        notionProgress.value = null
+        message.value = r.fold({ it }, { "Notion sync failed: ${it.message}" })
+        val err = r.exceptionOrNull()
+        if (err != null) runCatching { sl.aiNotion.store.recordNotion("Failed: ${err.message}") }
+    }
+
     val coverProgress = MutableStateFlow<String?>(null)
     fun fixCovers() = viewModelScope.launch {
         val n = repo.fixMissingCovers { i, total -> coverProgress.value = "Checking covers $i of $total…" }

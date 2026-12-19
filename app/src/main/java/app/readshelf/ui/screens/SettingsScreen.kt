@@ -39,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -67,6 +68,8 @@ fun SettingsScreen(vm: AppViewModel) {
         AppearanceSection(vm)
         DataSection(vm)
         ExternalSection(vm)
+        AiSection(vm)
+        NotionSection(vm)
         SectionCard("Sync with Rabbit R1") {
             Text("The R1 agent and this app share a reading log stored in a private GitHub repo. " +
                 "Create a fine-grained token with Contents read and write access to that repo (and to the app repo for updates).",
@@ -247,5 +250,81 @@ private fun DataSection(vm: AppViewModel) {
         Text("Importing only adds or updates; it never deletes anything.", style = MaterialTheme.typography.labelSmall)
         OutlinedButton({ vm.fixCovers() }, enabled = covers == null) { Text("Find missing covers") }
         covers?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AiSection(vm: AppViewModel) {
+    val saved by vm.ai.collectAsState()
+    var a by remember { mutableStateOf(saved) }
+    LaunchedEffect(saved) { a = saved }
+    val progress by vm.aiProgress.collectAsState()
+    SectionCard("AI summaries (Claude or ChatGPT)") {
+        Text("Writes a summary and key learnings for each book. Apps can't sign in with a claude.ai or ChatGPT " +
+            "subscription, so this uses an API key, billed by Anthropic or OpenAI per use.", style = MaterialTheme.typography.bodySmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            app.readshelf.data.ai.AiProvider.entries.forEach { p ->
+                FilterChip(a.provider == p, { a = a.copy(provider = p) }, { Text(p.label) }, Modifier.testTag("ai-${p.name}"))
+            }
+        }
+        if (a.provider == app.readshelf.data.ai.AiProvider.CLAUDE) {
+            Text("Get a key at console.anthropic.com → API keys.", style = MaterialTheme.typography.labelSmall)
+            OutlinedTextField(a.anthropicKey, { a = a.copy(anthropicKey = it) }, Modifier.fillMaxWidth().testTag("ai-key"),
+                label = { Text("Anthropic API key") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                app.readshelf.data.ai.CLAUDE_MODELS.forEach { (id, label) ->
+                    FilterChip(a.claudeModel == id, { a = a.copy(claudeModel = id) }, { Text(label) })
+                }
+            }
+        } else {
+            Text("Get a key at platform.openai.com → API keys.", style = MaterialTheme.typography.labelSmall)
+            OutlinedTextField(a.openaiKey, { a = a.copy(openaiKey = it) }, Modifier.fillMaxWidth().testTag("ai-key"),
+                label = { Text("OpenAI API key") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+            OutlinedTextField(a.openaiModel, { a = a.copy(openaiModel = it) }, Modifier.fillMaxWidth(),
+                label = { Text("Model") }, singleLine = true)
+        }
+        Button({ vm.saveAi(a) }, Modifier.testTag("ai-save")) { Text("Save") }
+        if (progress != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Text("  " + progress!!, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            }
+            OutlinedButton({ vm.stopSummaries() }) { Text("Stop") }
+        } else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ vm.summariseAll(true) }, enabled = saved.aiConfigured) { Text("Summarise books without one") }
+                OutlinedButton({ vm.summariseAll(false) }, enabled = saved.aiConfigured) { Text("Redo all") }
+            }
+            Text("Keep the app open while it runs. You can also summarise one book from its page.", style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun NotionSection(vm: AppViewModel) {
+    val saved by vm.ai.collectAsState()
+    var a by remember { mutableStateOf(saved) }
+    LaunchedEffect(saved) { a = saved }
+    val progress by vm.notionProgress.collectAsState()
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    SectionCard("Notion") {
+        Text("Keeps a ReadShelf page in your Notion with a Books database: every book, its AI summary, key learnings, quotes and progress.",
+            style = MaterialTheme.typography.bodySmall)
+        Text("1. notion.so/profile/integrations → New integration → copy the Internal Integration Secret.\n" +
+            "2. Open the Notion page where ReadShelf should live (or the ReadShelf page itself) → ••• → Connections → add your integration.\n" +
+            "3. Copy that page's link below.", style = MaterialTheme.typography.labelSmall)
+        OutlinedTextField(a.notionToken, { a = a.copy(notionToken = it) }, Modifier.fillMaxWidth(),
+            label = { Text("Notion integration secret") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+        OutlinedTextField(a.notionParentUrl, { a = a.copy(notionParentUrl = it) }, Modifier.fillMaxWidth(),
+            label = { Text("Notion page link") }, singleLine = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button({ vm.saveAi(a) }) { Text("Save") }
+            OutlinedButton({ vm.saveAi(a); vm.syncNotion() }, enabled = progress == null && a.notionToken.isNotBlank()) { Text("Sync now") }
+        }
+        progress?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        if (saved.notionRootUrl.isNotBlank()) TextButton({ runCatching { uri.openUri(saved.notionRootUrl) } }) { Text("Open ReadShelf in Notion") }
+        if (saved.lastNotionResult.isNotBlank()) Text("Last sync: ${saved.lastNotionResult}", style = MaterialTheme.typography.labelSmall)
+        if (saved.notionDbId.isNotBlank()) TextButton({ vm.syncNotion(all = true) }, enabled = progress == null) { Text("Re-send everything") }
     }
 }

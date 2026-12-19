@@ -154,6 +154,7 @@ fun ItemDetailScreen(vm: AppViewModel, id: String, back: () -> Unit, edit: () ->
                     }
                 }
             }
+            item { AiCard(vm, book) }
             book.description?.let { d -> item { SectionCard("About") { Text(d, style = MaterialTheme.typography.bodySmall) } } }
             book.notes?.let { n -> item { SectionCard("Notes") { Text(n) } } }
             item { QuotesSection(vm, book.id) }
@@ -272,5 +273,28 @@ private fun QuotesSection(vm: AppViewModel, itemId: String) {
             },
             dismissButton = { TextButton({ adding = null }) { Text("Cancel") } },
         )
+    }
+}
+
+@Composable
+private fun AiCard(vm: AppViewModel, book: app.readshelf.data.db.LibraryItem) {
+    val busy by vm.aiBusy.collectAsState()
+    val ai by vm.ai.collectAsState()
+    val working = book.id in busy
+    SectionCard("AI summary") {
+        if (!book.aiSummary.isNullOrBlank()) {
+            Text(book.aiSummary, style = MaterialTheme.typography.bodyMedium)
+            if (book.learningList.isNotEmpty()) {
+                Text("Key learnings", style = MaterialTheme.typography.titleSmall)
+                book.learningList.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+            }
+        } else {
+            Text(if (ai.aiConfigured) "No AI summary yet." else "Add a Claude or ChatGPT API key in Settings to get a summary and key learnings.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (working) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+        else androidx.compose.material3.OutlinedButton({ vm.summarise(book.id) }, Modifier.testTag("ai-generate"), enabled = ai.aiConfigured) {
+            Text(if (book.aiSummary.isNullOrBlank()) "Write with AI" else "Rewrite with AI")
+        }
     }
 }

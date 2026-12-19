@@ -74,6 +74,8 @@ tap tab-settings && shot 17-settings 2
 scroll; shot 17b-settings 2
 scroll; shot 17c-settings-data 2
 scroll; shot 17d-settings-import 2
+scroll; shot 17e-settings-ai 2
+scroll; shot 17f-settings-notion 2
 tap tab-library; tap tab-settings
 tap theme-Ocean && sleep 1 && tap font-Serif && shot 18-settings-ocean 2
 tap tab-dashboard && shot 19-dashboard-ocean 4
