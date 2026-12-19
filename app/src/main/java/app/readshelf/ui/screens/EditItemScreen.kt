@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.core.content.FileProvider
 import app.readshelf.data.remote.CoverPhoto
+import app.readshelf.data.remote.Isbn
+import app.readshelf.ui.StarRating
 import java.io.File
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -80,11 +82,21 @@ fun EditItemScreen(vm: AppViewModel, id: String?, done: (String?) -> Unit) {
     val context = LocalContext.current
 
     fun lookup(byIsbn: String? = null) = scope.launch {
-        searching = true; status = null
-        candidates = if (byIsbn != null) MetadataService.byIsbn(byIsbn) else MetadataService.search(draft.title, draft.kind)
+        // Typing an ISBN in the title box works like scanning it.
+        val isbn = byIsbn ?: draft.title.takeIf { Isbn.looksLikeIsbn(it) }?.let { Isbn.extract(it) }
+        searching = true; status = if (isbn != null) "Looking up ISBN $isbn…" else null
+        candidates = if (isbn != null) MetadataService.byIsbn(isbn) else MetadataService.search(draft.title, draft.kind)
         searching = false
-        if (candidates.isEmpty()) status = "Nothing found online. You can fill the details in yourself."
-        else if (byIsbn != null) { draft = draft.applyCandidate(candidates.first()); candidates = emptyList() }
+        if (candidates.isEmpty()) {
+            status = if (isbn != null) "No book found for ISBN $isbn. Type the title or take a photo of the cover instead."
+                else "Nothing found online. You can fill the details in yourself."
+            if (isbn != null && Isbn.looksLikeIsbn(draft.title)) draft = draft.copy(title = "")
+        } else if (isbn != null) {
+            val keepTitle = draft.title.isNotBlank() && !Isbn.looksLikeIsbn(draft.title)
+            draft = draft.copy(title = if (keepTitle) draft.title else "").applyCandidate(candidates.first(), keepTitle = keepTitle)
+            status = "Found from ${candidates.first().source}" + if (draft.coverUrl == null) " (no cover anywhere online yet)" else ""
+            candidates = emptyList()
+        }
     }
 
     // Photo of a cover or spine -> on-device text recognition -> online search.
@@ -121,13 +133,11 @@ fun EditItemScreen(vm: AppViewModel, id: String?, done: (String?) -> Unit) {
         GmsBarcodeScanning.getClient(context, opts).startScan()
             .addOnSuccessListener { code ->
                 val raw = code.rawValue.orEmpty()
-                val digits = raw.filter { it.isDigit() || it == 'X' }
-                val isbn = Regex("""97[89]\d{10}""").find(digits)?.value
-                    ?: digits.takeIf { it.length == 10 || it.length == 13 }
+                val isbn = Isbn.extract(raw)
                 if (isbn != null) {
-                    draft = if (isbn.length == 13) draft.copy(isbn13 = isbn) else draft.copy(isbn10 = isbn)
+                    draft = if (isbn.length == 13) draft.copy(isbn13 = isbn, isbn10 = Isbn.to10(isbn)) else draft.copy(isbn10 = isbn)
                     lookup(isbn)
-                } else status = "That code isn't an ISBN ($raw)"
+                } else status = "That barcode ($raw) isn't a book ISBN. Books use the barcode starting 978 or 979."
             }
             .addOnFailureListener { status = "Scanner unavailable: ${it.message}" }
     }
@@ -204,6 +214,18 @@ fun EditItemScreen(vm: AppViewModel, id: String?, done: (String?) -> Unit) {
                 ReadStatus.entries.forEach { x -> FilterChip(draft.status == x, { draft = draft.copy(status = x) }, { Text(x.label()) }) }
             }
             Field(if (draft.format == ItemFormat.DIGITAL) "Where (Kindle, app…)" else "Shelf / location", draft.location) { draft = draft.copy(location = it) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field("Series", draft.series, Modifier.weight(2f)) { draft = draft.copy(series = it) }
+                Field("No.", draft.seriesNumber?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() },
+                    Modifier.weight(1f), KeyboardType.Decimal) { draft = draft.copy(seriesNumber = it?.toDoubleOrNull()) }
+            }
+            Field("Tags / shelves (comma separated)", draft.tags) { draft = draft.copy(tags = it) }
+            if (draft.ownership == Ownership.OWNED) Field("Lent to (leave empty if it's home)", draft.lentTo) {
+                draft = draft.copy(lentTo = it, lentAt = if (it != null) (draft.lentAt ?: System.currentTimeMillis()) else null)
+            }
+            Text("Your rating", style = MaterialTheme.typography.labelLarge)
+            StarRating(draft.rating) { draft = draft.copy(rating = it) }
+            Field("Your review", draft.review, singleLine = false) { draft = draft.copy(review = it) }
             Field("Notes", draft.notes, singleLine = false) { draft = draft.copy(notes = it) }
             Field("Description", draft.description, singleLine = false) { draft = draft.copy(description = it) }
             Spacer(Modifier.padding(24.dp))

@@ -66,3 +66,18 @@ interface TombstoneDao {
     @Upsert
     suspend fun upsert(t: Tombstone)
 }
+
+@Dao
+interface QuoteDao {
+    @Query("SELECT * FROM quotes")
+    suspend fun all(): List<Quote>
+
+    @Query("SELECT * FROM quotes ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<Quote>>
+
+    @Upsert
+    suspend fun upsert(q: Quote)
+
+    @Delete
+    suspend fun delete(q: Quote)
+}

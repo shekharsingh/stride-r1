@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 enum class ItemKind { BOOK, MAGAZINE, GAME }
 enum class ItemFormat { PHYSICAL, DIGITAL }
@@ -15,6 +16,7 @@ enum class ReadStatus { WANT_TO_READ, READING, FINISHED, ABANDONED }
     tableName = "items",
     indices = [Index("title"), Index("isbn13"), Index("kind")],
 )
+@Serializable
 data class LibraryItem(
     @PrimaryKey val id: String,
     val kind: ItemKind = ItemKind.BOOK,
@@ -41,7 +43,17 @@ data class LibraryItem(
     /** Magazine issue (e.g. "Jan 2026") or game platform (e.g. "PS5"). */
     val edition: String? = null,
     val location: String? = null,
+    /** Half-stars, 1..10 (so 7 = 3.5 stars). */
     val rating: Int? = null,
+    val review: String? = null,
+    /** Personal tags / custom shelves, comma separated. */
+    val tags: String? = null,
+    val series: String? = null,
+    val seriesNumber: Double? = null,
+    /** Who it is lent to, if it's out of the house. */
+    val lentTo: String? = null,
+    val lentAt: Long? = null,
+    val finishedAt: Long? = null,
     val notes: String? = null,
     /** How many times the detail page was opened (for "most viewed"). */
     val viewCount: Int = 0,
@@ -51,6 +63,7 @@ data class LibraryItem(
 ) {
     val authorList: List<String> get() = authors.splitCsv()
     val genreList: List<String> get() = genres.splitCsv()
+    val tagList: List<String> get() = tags.splitCsv()
 }
 
 fun String?.splitCsv(): List<String> =
@@ -70,6 +83,7 @@ fun String?.splitCsv(): List<String> =
     )],
     indices = [Index("itemId"), Index("startedAt")],
 )
+@Serializable
 data class ReadingSession(
     @PrimaryKey val id: String,
     val itemId: String,
@@ -94,4 +108,21 @@ data class Tombstone(
     val type: String,
     val title: String? = null,
     val deletedAt: Long = System.currentTimeMillis(),
+)
+
+/** A saved quote or note from an item. */
+@Entity(
+    tableName = "quotes",
+    foreignKeys = [ForeignKey(entity = LibraryItem::class, parentColumns = ["id"], childColumns = ["itemId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("itemId")],
+)
+@Serializable
+data class Quote(
+    @PrimaryKey val id: String,
+    val itemId: String,
+    val text: String,
+    val page: Int? = null,
+    /** "quote" or "note". */
+    val type: String = "quote",
+    val createdAt: Long = System.currentTimeMillis(),
 )

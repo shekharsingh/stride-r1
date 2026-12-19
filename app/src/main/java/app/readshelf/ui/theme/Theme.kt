@@ -55,11 +55,15 @@ fun ReadShelfTheme(appearance: Appearance = Appearance(), content: @Composable (
     val dark = when (appearance.dark) {
         DarkMode.SYSTEM -> isSystemInDarkTheme()
         DarkMode.LIGHT -> false
-        DarkMode.DARK -> true
+        DarkMode.DARK, DarkMode.BLACK -> true
     }
     val ctx = LocalContext.current
-    val colors = if (appearance.theme == AppTheme.System && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val base = if (appearance.theme == AppTheme.System && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
     } else scheme(appearance.theme, dark)
+    val colors = if (appearance.dark == DarkMode.BLACK) base.copy(
+        background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black,
+        surfaceContainerLow = Color(0xFF0A0A0A),
+    ) else base
     MaterialTheme(colorScheme = colors, typography = Typography().with(appearance), content = content)
 }

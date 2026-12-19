@@ -17,7 +17,35 @@ class LibraryRepository(private val db: AppDatabase) {
     fun sessionsFor(id: String) = db.sessions().observeForItem(id)
 
     suspend fun markViewed(id: String) = db.items().markViewed(id, System.currentTimeMillis())
-    suspend fun save(item: LibraryItem) = db.items().upsert(item.copy(updatedAt = System.currentTimeMillis()))
+    suspend fun save(item: LibraryItem) {
+        val old = db.items().get(item.id)
+        val finishedAt = when {
+            item.status == ReadStatus.FINISHED && old?.status != ReadStatus.FINISHED -> item.finishedAt ?: System.currentTimeMillis()
+            item.status != ReadStatus.FINISHED -> null
+            else -> item.finishedAt
+        }
+        db.items().upsert(item.copy(updatedAt = System.currentTimeMillis(), finishedAt = finishedAt))
+    }
+
+    /** Finds covers for every item whose cover is missing or broken. Returns how many were fixed. */
+    suspend fun fixMissingCovers(onProgress: (Int, Int) -> Unit = { _, _ -> }): Int {
+        val all = db.items().all()
+        var fixed = 0
+        all.forEachIndexed { i, item ->
+            onProgress(i + 1, all.size)
+            val ok = item.coverUrl != null && MetadataService.coverExists(item.coverUrl)
+            if (!ok) {
+                val byIsbn = (item.isbn13 ?: item.isbn10)?.let { MetadataService.byIsbn(it).firstOrNull()?.coverUrl }
+                val url = byIsbn ?: MetadataService.findCover(item.title, item.authorList.firstOrNull(), item.kind)
+                if (url != null) { db.items().upsert(item.copy(coverUrl = url)); fixed++ }
+            }
+        }
+        return fixed
+    }
+
+    val quotes = db.quotes().observeAll()
+    suspend fun saveQuote(q: app.readshelf.data.db.Quote) = db.quotes().upsert(q)
+    suspend fun deleteQuote(q: app.readshelf.data.db.Quote) = db.quotes().delete(q)
     suspend fun delete(item: LibraryItem) {
         db.sessions().all().filter { it.itemId == item.id }.forEach { deleteSession(it) }
         db.tombstones().upsert(Tombstone(item.id, "item", item.title))
@@ -43,8 +71,14 @@ class LibraryRepository(private val db: AppDatabase) {
     suspend fun enrich(item: LibraryItem): LibraryItem {
         val c = (item.isbn13 ?: item.isbn10)?.let { MetadataService.byIsbn(it).firstOrNull() }
             ?: MetadataService.search(item.title, item.kind).firstOrNull()
-            ?: return item
-        val merged = item.applyCandidate(c, keepTitle = true, onlyMissing = true)
+            ?: return item.also { i ->
+                MetadataService.findCover(i.title, i.authorList.firstOrNull(), i.kind)?.let { save(i.copy(coverUrl = it)) }
+            }
+        var merged = item.applyCandidate(c, keepTitle = true, onlyMissing = true)
+        if (merged.coverUrl == null || !MetadataService.coverExists(merged.coverUrl!!)) {
+            merged = merged.copy(coverUrl = MetadataService.findCover(merged.title, merged.authorList.firstOrNull(), merged.kind)
+                ?: merged.coverUrl)
+        }
         save(merged)
         return merged
     }

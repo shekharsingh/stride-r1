@@ -43,13 +43,24 @@ adb shell input keyevent KEYCODE_BACK; sleep 2
 # Second item so the library views have something to show
 tap add && tap title && adb shell input text "Project%sHail%sMary" && tap find && sleep 10 && tap candidate-0 && sleep 4 && tap save && sleep 4
 adb shell input keyevent KEYCODE_BACK; sleep 2
+# ISBN typed into the title box (same path as a scanned barcode)
+tap add && tap title && adb shell input text "9780441172719" && tap find && shot 11b-isbn-lookup 12
+tap save && sleep 4 && shot 11c-isbn-detail 3
+adb shell input keyevent KEYCODE_BACK; sleep 2
 shot 12-library-list 3
 tap view-grid && shot 13-library-grid 4
 tap view-cards && shot 14-library-cards 4
 tap sort && shot 15-sort-menu 2
 adb shell input keyevent KEYCODE_BACK; sleep 1
 tap tab-dashboard && shot 16-dashboard 5
+adb shell input swipe 300 1500 300 300 600; shot 16b-dashboard-goals 2
+adb shell input swipe 300 1500 300 300 600; shot 16c-dashboard-calendar 2
+adb shell input swipe 300 1500 300 300 600; shot 16d-dashboard-year 2
 tap tab-settings && shot 17-settings 2
+adb shell input swipe 300 1500 300 300 600; shot 17b-settings 2
+adb shell input swipe 300 1500 300 300 600; shot 17c-settings-data 2
+adb shell input swipe 300 1500 300 300 600; shot 17d-settings-import 2
+tap tab-library; tap tab-settings
 tap theme-Ocean && sleep 1 && tap font-Serif && shot 18-settings-ocean 2
 tap tab-dashboard && shot 19-dashboard-ocean 4
 tap tab-settings && tap theme-Sakura && tap tab-dashboard && shot 20-dashboard-sakura 4

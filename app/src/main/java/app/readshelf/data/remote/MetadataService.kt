@@ -12,6 +12,9 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.net.URLEncoder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.Request
 
 /** A metadata candidate found online. The user picks one when adding an item. */
 data class MetadataCandidate(
@@ -36,6 +39,12 @@ data class MetadataCandidate(
  * Wikipedia (games and anything else).
  */
 object MetadataService {
+
+    /**
+     * Optional Google Books API key. Without one, Google's shared anonymous quota is often used up,
+     * so every lookup also asks Open Library.
+     */
+    @Volatile var googleApiKey: String? = null
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
@@ -75,17 +84,88 @@ object MetadataService {
         (g.await() + o.await()).distinctBy { it.title.lowercase() + "|" + (it.authors.firstOrNull() ?: "") }
     }
 
-    suspend fun byIsbn(isbn: String): List<MetadataCandidate> = coroutineScope {
-        val clean = isbn.filter { it.isDigit() || it == 'X' || it == 'x' }
-        val g = async { googleBooks("isbn:$clean") }
-        val o = async { openLibrary("isbn=$clean") }
-        val res = g.await() + o.await()
-        res.map { c ->
-            when {
-                clean.length == 13 && c.isbn13 == null -> c.copy(isbn13 = clean)
-                clean.length == 10 && c.isbn10 == null -> c.copy(isbn10 = clean)
-                else -> c
-            }.let { if (it.coverUrl == null) it.copy(coverUrl = "https://covers.openlibrary.org/b/isbn/$clean-L.jpg?default=false") else it }
+    /**
+     * Looks a barcode/typed ISBN up in several places and merges what they know into one result.
+     * If none of them has a cover, searches covers by title and author.
+     */
+    suspend fun byIsbn(raw: String): List<MetadataCandidate> = coroutineScope {
+        val i13 = Isbn.extract(raw) ?: Isbn.clean(raw)
+        val i10 = Isbn.to10(i13)
+        val g = async { googleBooks("isbn:$i13").ifEmpty { if (i10 != null) googleBooks("isbn:$i10") else emptyList() } }
+        val ol = async { openLibraryByIsbn(listOfNotNull(i13, i10)) }
+        val ols = async { openLibrary("isbn=$i13") }
+        val found = g.await() + ol.await() + ols.await()
+        if (found.isEmpty()) return@coroutineScope emptyList()
+        // Merge: first non-empty value for each field wins, in source order.
+        fun <T> first(f: (MetadataCandidate) -> T?) = found.firstNotNullOfOrNull(f)
+        var merged = MetadataCandidate(
+            title = found.first().title,
+            subtitle = first { it.subtitle },
+            authors = found.firstOrNull { it.authors.isNotEmpty() }?.authors ?: emptyList(),
+            publisher = first { it.publisher },
+            publishedDate = first { it.publishedDate },
+            description = first { it.description },
+            genres = found.flatMap { it.genres }.distinctBy { it.lowercase() }.take(5),
+            isbn10 = i10 ?: first { it.isbn10 },
+            isbn13 = i13.takeIf { it.length == 13 } ?: first { it.isbn13 },
+            pageCount = first { it.pageCount },
+            coverUrl = found.mapNotNull { it.coverUrl }.firstOrNull { coverExists(it) },
+            language = first { it.language },
+            source = found.map { it.source }.distinct().joinToString(" + "),
+        )
+        if (merged.coverUrl == null) {
+            val olCover = "https://covers.openlibrary.org/b/isbn/$i13-L.jpg?default=false"
+            merged = merged.copy(coverUrl = if (coverExists(olCover)) olCover
+                else findCover(merged.title, merged.authors.firstOrNull(), ItemKind.BOOK))
+        }
+        listOf(merged) + found.drop(1).filter { it.title.lowercase() != merged.title.lowercase() }
+    }
+
+    /** Finds a cover by title (and author) when the ISBN record has none. */
+    suspend fun findCover(title: String, author: String?, kind: ItemKind): String? = coroutineScope {
+        if (title.isBlank()) return@coroutineScope null
+        if (kind == ItemKind.GAME) return@coroutineScope (wikipedia(title, " (video game)") + wikipedia(title)).firstNotNullOfOrNull { it.coverUrl }
+        val a = author?.takeIf { it.isNotBlank() }
+        val g = async { googleBooks("intitle:$title" + (a?.let { " inauthor:$it" } ?: "")) }
+        val o = async { openLibrary("title=${enc(title)}" + (a?.let { "&author=${enc(it)}" } ?: "")) }
+        val all = (g.await() + o.await()).filter { it.coverUrl != null }
+        val t = title.lowercase()
+        all.sortedByDescending { (if (it.title.lowercase() == t) 2 else 0) + (if (a != null && it.authors.any { x -> x.contains(a, true) }) 1 else 0) }
+            .mapNotNull { it.coverUrl }.firstOrNull { coverExists(it) }
+    }
+
+    /** True if the URL serves a real image (not Open Library's 1x1 placeholder or a 404). */
+    suspend fun coverExists(url: String): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder().url(url).header("User-Agent", "ReadShelf-Android").build()
+            Http.client.newCall(req).execute().use { r ->
+                val len = r.body?.contentLength() ?: -1
+                r.isSuccessful && (r.header("Content-Type")?.startsWith("image") != false) && (len < 0 || len > 1000)
+            }
+        }.getOrDefault(false)
+    }
+
+    private suspend fun openLibraryByIsbn(isbns: List<String>): List<MetadataCandidate> {
+        val keys = isbns.joinToString(",") { "ISBN:$it" }
+        val body = Http.getString("https://openlibrary.org/api/books?bibkeys=$keys&format=json&jscmd=data") ?: return emptyList()
+        val root = runCatching { Http.json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return emptyList()
+        return root.values.mapNotNull { el ->
+            val d = el as? JsonObject ?: return@mapNotNull null
+            val ids = d["identifiers"] as? JsonObject
+            val cover = (d["cover"] as? JsonObject)?.let { it.str("large") ?: it.str("medium") }
+            MetadataCandidate(
+                title = d.str("title") ?: return@mapNotNull null,
+                subtitle = d.str("subtitle"),
+                authors = (d["authors"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.str("name") } ?: emptyList(),
+                publisher = (d["publishers"] as? JsonArray)?.firstNotNullOfOrNull { (it as? JsonObject)?.str("name") },
+                publishedDate = d.str("publish_date"),
+                genres = cleanSubjects((d["subjects"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.str("name") } ?: emptyList()),
+                isbn10 = ids?.strList("isbn_10")?.firstOrNull(),
+                isbn13 = ids?.strList("isbn_13")?.firstOrNull(),
+                pageCount = d["number_of_pages"]?.jsonPrimitive?.intOrNull,
+                coverUrl = cover?.replace("http://", "https://"),
+                source = "Open Library",
+            )
         }
     }
 
@@ -97,7 +177,8 @@ object MetadataService {
     private suspend fun googleBooks(
         q: String, printType: String = "books", orderBy: String = "relevance", max: Int = 10,
     ): List<MetadataCandidate> {
-        val url = "https://www.googleapis.com/books/v1/volumes?q=${enc(q)}&printType=$printType&orderBy=$orderBy&maxResults=$max"
+        val url = "https://www.googleapis.com/books/v1/volumes?q=${enc(q)}&printType=$printType&orderBy=$orderBy&maxResults=$max" +
+            (googleApiKey?.takeIf { it.isNotBlank() }?.let { "&key=${enc(it)}" } ?: "")
         val body = Http.getString(url) ?: return emptyList()
         val root = runCatching { Http.json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return emptyList()
         val items = root["items"] as? JsonArray ?: return emptyList()

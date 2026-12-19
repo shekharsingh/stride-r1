@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material3.AssistChip
@@ -78,6 +79,21 @@ fun LibraryScreen(vm: AppViewModel, open: (String) -> Unit, add: () -> Unit) {
     val stats by vm.itemStats.collectAsState()
     val genres by vm.allGenres.collectAsState()
     val authors by vm.allAuthors.collectAsState()
+    val tags by vm.allTags.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    fun scanAndAdd() {
+        val opts = com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(com.google.mlkit.vision.barcode.common.Barcode.FORMAT_EAN_13,
+                com.google.mlkit.vision.barcode.common.Barcode.FORMAT_UPC_A, com.google.mlkit.vision.barcode.common.Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom().build()
+        com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(context, opts).startScan()
+            .addOnSuccessListener { code ->
+                val isbn = app.readshelf.data.remote.Isbn.extract(code.rawValue.orEmpty())
+                if (isbn == null) vm.message.value = "That barcode isn't a book ISBN"
+                else { vm.message.value = "Looking up $isbn…"; vm.addByIsbn(isbn) { id -> if (id != null) open(id) } }
+            }
+            .addOnFailureListener { vm.message.value = "Scanner unavailable: ${it.message}" }
+    }
     val appearance by vm.appearance.collectAsState()
     val view = appearance.libraryView
 
@@ -103,6 +119,8 @@ fun LibraryScreen(vm: AppViewModel, open: (String) -> Unit, add: () -> Unit) {
                     item { Picker("Status", f.status?.label(), ReadStatus.entries.map { it.label() }) { i -> vm.filter.value = f.copy(status = i?.let { ReadStatus.entries[it] }) } }
                     item { Picker("Genre", f.genre, genres) { i -> vm.filter.value = f.copy(genre = i?.let { genres[it] }) } }
                     item { Picker("Author", f.author, authors) { i -> vm.filter.value = f.copy(author = i?.let { authors[it] }) } }
+                    if (tags.isNotEmpty()) item { Picker("Tag", f.tag, tags) { i -> vm.filter.value = f.copy(tag = i?.let { tags[it] }) } }
+                    item { FilterChip(f.lentOnly, { vm.filter.value = f.copy(lentOnly = !f.lentOnly) }, label = { Text("Lent out") }) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Picker("Sort", f.sort.label, SortBy.entries.map { it.label }, allowClear = false, tag = "sort") { i ->
@@ -132,8 +150,14 @@ fun LibraryScreen(vm: AppViewModel, open: (String) -> Unit, add: () -> Unit) {
                 LibraryView.CARDS -> CardsPager(list, stats, open)
             }
         }
-        ExtendedFloatingActionButton(onClick = add, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Add") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).testTag("add"))
+        Column(Modifier.align(Alignment.BottomEnd).padding(16.dp), horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            androidx.compose.material3.SmallFloatingActionButton(onClick = ::scanAndAdd, modifier = Modifier.testTag("scan")) {
+                Icon(Icons.Default.QrCodeScanner, "Scan a barcode")
+            }
+            ExtendedFloatingActionButton(onClick = add, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Add") },
+                modifier = Modifier.testTag("add"))
+        }
     }
 }
 

@@ -46,7 +46,7 @@ object AppUpdater {
             ?: return@withContext null
         val apiUrl = asset["url"]?.jsonPrimitive?.contentOrNull ?: return@withContext null
         if (code <= BuildConfig.VERSION_CODE) null
-        else UpdateInfo(code, tag.removePrefix(TAG_PREFIX), apiUrl, o["body"]?.jsonPrimitive?.contentOrNull)
+        else UpdateInfo(code, tag.removePrefix(TAG_PREFIX).replace("-b", " build "), apiUrl, o["body"]?.jsonPrimitive?.contentOrNull)
     }
 
     suspend fun downloadAndInstall(context: Context, info: UpdateInfo, token: String): Result<Unit> = withContext(Dispatchers.IO) {

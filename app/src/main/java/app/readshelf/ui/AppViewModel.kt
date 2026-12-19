@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.readshelf.ServiceLocator
 import app.readshelf.data.SyncSettings
+import app.readshelf.data.applyCandidate
 import app.readshelf.data.db.ItemFormat
 import app.readshelf.data.external.ImportKind
 import app.readshelf.data.db.ItemKind
@@ -35,6 +36,8 @@ enum class SortBy(val label: String) {
     MOST_VIEWED("Most viewed"),
     NEVER_TOUCHED("Never touched"),
     NEARLY_DONE("Nearly finished"),
+    SERIES("Series order"),
+    RATING("Highest rated"),
     TITLE("Title A–Z"),
     AUTHOR("Author A–Z"),
 }
@@ -47,6 +50,8 @@ data class LibraryFilter(
     val status: ReadStatus? = null,
     val genre: String? = null,
     val author: String? = null,
+    val tag: String? = null,
+    val lentOnly: Boolean = false,
     val sort: SortBy = SortBy.RECENTLY_ADDED,
 )
 
@@ -81,7 +86,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 (f.ownership == null || it.ownership == f.ownership) &&
                 (f.status == null || it.status == f.status) &&
                 (f.genre == null || it.genreList.any { g -> g.equals(f.genre, true) }) &&
-                (f.author == null || it.authorList.any { a -> a.equals(f.author, true) })
+                (f.author == null || it.authorList.any { a -> a.equals(f.author, true) }) &&
+                (f.tag == null || it.tagList.any { t -> t.equals(f.tag, true) }) &&
+                (!f.lentOnly || it.lentTo != null)
         }.let { l ->
             when (f.sort) {
                 SortBy.RECENTLY_ADDED -> l.sortedByDescending { it.addedAt }
@@ -94,6 +101,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 SortBy.NEARLY_DONE -> l.sortedByDescending {
                     stats[it.id]?.progressPercent?.takeIf { p -> p < 100 && it.status != ReadStatus.FINISHED } ?: -1.0
                 }
+                SortBy.SERIES -> l.sortedWith(compareBy<LibraryItem>({ it.series?.lowercase() ?: "~" }, { it.seriesNumber ?: 999.0 }, { it.title.lowercase() }))
+                SortBy.RATING -> l.sortedByDescending { it.rating ?: 0 }
                 SortBy.TITLE -> l.sortedBy { it.title.lowercase() }
                 SortBy.AUTHOR -> l.sortedBy { it.authorList.firstOrNull()?.lowercase() ?: "~" }
             }
@@ -101,6 +110,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val allGenres = items.map { l -> l.flatMap { it.genreList }.distinct().sorted() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val allTags = items.map { l -> l.flatMap { it.tagList }.distinct().sorted() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val allAuthors = items.map { l -> l.flatMap { it.authorList }.distinct().sorted() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -151,5 +162,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         onDone(repo.addByTitle(title, kind).id)
     }
 
-    init { checkUpdate() }
+    val quotes = repo.quotes.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    fun saveQuote(q: app.readshelf.data.db.Quote) = viewModelScope.launch { repo.saveQuote(q) }
+    fun deleteQuote(q: app.readshelf.data.db.Quote) = viewModelScope.launch { repo.deleteQuote(q) }
+
+    val coverProgress = MutableStateFlow<String?>(null)
+    fun fixCovers() = viewModelScope.launch {
+        val n = repo.fixMissingCovers { i, total -> coverProgress.value = "Checking covers $i of $total…" }
+        coverProgress.value = null
+        message.value = if (n == 0) "All covers checked, nothing new found" else "Found $n missing covers"
+    }
+
+    fun export(format: app.readshelf.data.external.FileFormat, uri: android.net.Uri) = viewModelScope.launch {
+        message.value = sl.importer.export(format, uri).fold({ it }, { "Export failed: ${it.message}" })
+    }
+    fun importLibrary(format: app.readshelf.data.external.FileFormat, uri: android.net.Uri) = viewModelScope.launch {
+        importing.value = true
+        message.value = sl.importer.importLibrary(format, uri).fold({ it }, { "Import failed: ${it.message}" })
+        importing.value = false
+    }
+
+    /** Scan a barcode from the library and add the book straight away. */
+    fun addByIsbn(isbn: String, onDone: (String?) -> Unit) = viewModelScope.launch {
+        val existing = items.value.firstOrNull { it.isbn13 == isbn || it.isbn10 == isbn }
+        if (existing != null) { message.value = "Already in your library"; onDone(existing.id); return@launch }
+        val c = MetadataService.byIsbn(isbn).firstOrNull()
+        if (c == null) { message.value = "No book found for ISBN $isbn. Add it by title instead."; onDone(null); return@launch }
+        val item = app.readshelf.data.LibraryRepository.newItem(c.title, ItemKind.BOOK).applyCandidate(c)
+        repo.save(item)
+        message.value = "Added ${item.title}"
+        onDone(item.id)
+    }
+
+    init {
+        checkUpdate()
+        viewModelScope.launch { settings.collect { MetadataService.googleApiKey = it.googleBooksKey } }
+    }
 }

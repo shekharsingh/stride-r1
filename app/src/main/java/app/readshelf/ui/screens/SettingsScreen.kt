@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.material3.CircularProgressIndicator
+import app.readshelf.data.external.FileFormat
 import app.readshelf.data.external.ImportKind
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -62,7 +63,9 @@ fun SettingsScreen(vm: AppViewModel) {
 
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
+        GoalsSection(vm)
         AppearanceSection(vm)
+        DataSection(vm)
         ExternalSection(vm)
         SectionCard("Sync with Rabbit R1") {
             Text("The R1 agent and this app share a reading log stored in a private GitHub repo. " +
@@ -82,6 +85,14 @@ fun SettingsScreen(vm: AppViewModel) {
                 style = MaterialTheme.typography.labelSmall,
             )
             Text("Syncs automatically every 30 minutes when online.", style = MaterialTheme.typography.labelSmall)
+        }
+        SectionCard("Book lookups") {
+            Text("Barcode and cover lookups use Google Books and Open Library. Google's free shared quota often runs out; " +
+                "a free personal key (console.cloud.google.com → enable Books API → Credentials → API key) makes lookups reliable.",
+                style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(s.googleBooksKey, { s = s.copy(googleBooksKey = it) }, Modifier.fillMaxWidth(),
+                label = { Text("Google Books API key (optional)") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+            Button({ vm.saveSettings(s) }) { Text("Save key") }
         }
         SectionCard("App updates") {
             Text("Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})")
@@ -167,9 +178,72 @@ private fun ExternalSection(vm: AppViewModel) {
             "% read, finished status, last read date and time spent.", style = MaterialTheme.typography.bodySmall)
         OutlinedButton({ pick(ImportKind.KOBO_DATABASE) }, enabled = !busy) { Text("Import KoboReader.sqlite") }
 
+        Text("Goodreads or StoryGraph", style = MaterialTheme.typography.labelLarge)
+        Text("Goodreads: My Books → Import and export → Export library. StoryGraph: Manage account → Export. " +
+            "Brings in shelves, ratings, reviews and dates read.", style = MaterialTheme.typography.bodySmall)
+        OutlinedButton({ pick(ImportKind.GOODREADS_CSV) }, enabled = !busy) { Text("Import Goodreads / StoryGraph CSV") }
+
         if (busy) Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             Text("  Importing and fetching covers…", style = MaterialTheme.typography.labelMedium)
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GoalsSection(vm: AppViewModel) {
+    val a by vm.appearance.collectAsState()
+    SectionCard("Reading goals") {
+        Text("Books to finish this year: ${a.goalBooksPerYear}", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(6, 12, 24, 36, 52, 100).forEach { n ->
+                FilterChip(a.goalBooksPerYear == n, { vm.setAppearance(a.copy(goalBooksPerYear = n)) }, { Text("$n") })
+            }
+        }
+        Text("Minutes a day: ${a.goalMinutesPerDay}", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(10, 15, 20, 30, 45, 60).forEach { n ->
+                FilterChip(a.goalMinutesPerDay == n, { vm.setAppearance(a.copy(goalMinutesPerDay = n)) }, { Text("$n") })
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DataSection(vm: AppViewModel) {
+    val busy by vm.importing.collectAsState()
+    val covers by vm.coverProgress.collectAsState()
+    var format by remember { mutableStateOf(FileFormat.EXCEL) }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
+        if (uri != null) vm.export(format, uri)
+    }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importLibrary(format, uri)
+    }
+    SectionCard("Import and export") {
+        Text("Choose a format", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FileFormat.entries.forEach { f ->
+                FilterChip(format == f, { format = f }, { Text(f.label) }, Modifier.testTag("format-${f.name}"))
+            }
+        }
+        Text(
+            when (format) {
+                FileFormat.EXCEL -> "A spreadsheet with your library and every reading session. Edit it in Excel or Google Sheets and import it back."
+                FileFormat.CSV -> "Your library as plain rows. Same columns as Goodreads where possible."
+                FileFormat.JSON -> "A full backup: library, reading sessions, quotes and notes."
+                FileFormat.DATABASE -> "The app's own database file. A full backup you can restore on another phone."
+            },
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button({ exporter.launch("readshelf-${java.time.LocalDate.now()}.${format.ext}") }, Modifier.testTag("export")) { Text("Export") }
+            OutlinedButton({ importer.launch(arrayOf("*/*")) }, enabled = !busy) { Text("Import") }
+        }
+        Text("Importing only adds or updates; it never deletes anything.", style = MaterialTheme.typography.labelSmall)
+        OutlinedButton({ vm.fixCovers() }, enabled = covers == null) { Text("Find missing covers") }
+        covers?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
     }
 }

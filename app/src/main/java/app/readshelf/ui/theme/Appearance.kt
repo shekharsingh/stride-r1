@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -21,7 +22,7 @@ enum class AppTheme(val label: String, val seed: Color, val accent: Color, val d
     System("System colours", Color(0xFF6750A4), Color(0xFFD0BCFF), Color(0xFF141218), Color(0xFFFEF7FF)),
 }
 
-enum class DarkMode(val label: String) { SYSTEM("Follow system"), LIGHT("Light"), DARK("Dark") }
+enum class DarkMode(val label: String) { SYSTEM("Follow system"), LIGHT("Light"), DARK("Dark"), BLACK("True black") }
 
 enum class AppFont(val label: String, val family: FontFamily) {
     Sans("Sans", FontFamily.SansSerif),
@@ -40,6 +41,8 @@ data class Appearance(
     val font: AppFont = AppFont.Sans,
     val textSize: TextSize = TextSize.NORMAL,
     val libraryView: LibraryView = LibraryView.LIST,
+    val goalBooksPerYear: Int = 24,
+    val goalMinutesPerDay: Int = 20,
 )
 
 private val Context.appearanceStore by preferencesDataStore("appearance")
@@ -50,6 +53,8 @@ class AppearanceStore(private val context: Context) {
     private val kFont = stringPreferencesKey("font")
     private val kSize = stringPreferencesKey("size")
     private val kView = stringPreferencesKey("view")
+    private val kGoalBooks = intPreferencesKey("goal_books")
+    private val kGoalMins = intPreferencesKey("goal_minutes")
 
     private inline fun <reified E : Enum<E>> parse(v: String?, d: E): E =
         v?.let { s -> enumValues<E>().firstOrNull { it.name == s } } ?: d
@@ -57,11 +62,13 @@ class AppearanceStore(private val context: Context) {
     val flow: Flow<Appearance> = context.appearanceStore.data.map { p ->
         val d = Appearance()
         Appearance(parse(p[kTheme], d.theme), parse(p[kDark], d.dark), parse(p[kFont], d.font),
-            parse(p[kSize], d.textSize), parse(p[kView], d.libraryView))
+            parse(p[kSize], d.textSize), parse(p[kView], d.libraryView),
+            p[kGoalBooks] ?: d.goalBooksPerYear, p[kGoalMins] ?: d.goalMinutesPerDay)
     }
 
     suspend fun save(a: Appearance) = context.appearanceStore.edit { p ->
         p[kTheme] = a.theme.name; p[kDark] = a.dark.name; p[kFont] = a.font.name
         p[kSize] = a.textSize.name; p[kView] = a.libraryView.name
+        p[kGoalBooks] = a.goalBooksPerYear; p[kGoalMins] = a.goalMinutesPerDay
     }
 }

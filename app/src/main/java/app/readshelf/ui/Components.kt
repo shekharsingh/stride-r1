@@ -16,6 +16,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.filled.StarHalf
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -118,3 +122,64 @@ fun HBars(rows: List<Pair<String, Long>>, unit: String) {
 @Composable
 fun Dot(modifier: Modifier = Modifier) =
     Box(modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.tertiary))
+
+/** Five stars with half steps. Tap a star once for full, again for half, a third time to clear. */
+@Composable
+fun StarRating(halfStars: Int?, size: Dp = 32.dp, onChange: ((Int?) -> Unit)? = null) {
+    val v = halfStars ?: 0
+    Row {
+        (1..5).forEach { star ->
+            val full = star * 2
+            val icon = when {
+                v >= full -> androidx.compose.material.icons.Icons.Filled.Star
+                v == full - 1 -> androidx.compose.material.icons.Icons.AutoMirrored.Filled.StarHalf
+                else -> androidx.compose.material.icons.Icons.Outlined.StarOutline
+            }
+            Icon(icon, "$star stars", Modifier.size(size).then(
+                if (onChange != null) Modifier.clickable {
+                    onChange(when (v) { full -> full - 1; full - 1 -> null; else -> full })
+                } else Modifier
+            ), tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+/** Circular progress with a label inside. */
+@Composable
+fun Ring(fraction: Float, label: String, sub: String, modifier: Modifier = Modifier.size(96.dp)) {
+    val color = MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            val stroke = size.minDimension * 0.11f
+            val d = size.minDimension - stroke
+            val tl = Offset((size.width - d) / 2, (size.height - d) / 2)
+            drawArc(track, 0f, 360f, false, tl, Size(d, d), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+            drawArc(color, -90f, 360f * fraction.coerceIn(0f, 1f), false, tl, Size(d, d),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** GitHub-style calendar of reading minutes per day: columns are weeks, rows Monday to Sunday. */
+@Composable
+fun Heatmap(days: List<Pair<java.time.LocalDate, Long>>, modifier: Modifier = Modifier.fillMaxWidth().height(110.dp)) {
+    val base = MaterialTheme.colorScheme.primary
+    val empty = MaterialTheme.colorScheme.surfaceVariant
+    Canvas(modifier) {
+        if (days.isEmpty()) return@Canvas
+        val weeks = (days.size + 6) / 7
+        val cell = minOf(size.width / weeks, size.height / 7)
+        val gap = cell * 0.18f
+        val maxV = days.maxOf { it.second }.coerceAtLeast(1)
+        days.forEachIndexed { i, (_, mins) ->
+            val col = i / 7; val row = i % 7
+            val c = if (mins == 0L) empty else base.copy(alpha = 0.25f + 0.75f * (mins.toFloat() / maxV))
+            drawRoundRect(c, Offset(col * cell, row * cell), Size(cell - gap, cell - gap), CornerRadius(cell * 0.2f))
+        }
+    }
+}

@@ -35,6 +35,8 @@ data class ItemStats(
     val predictedDaysLeft: Int?,
     val predictedFinish: LocalDate?,
     val openSession: ReadingSession?,
+    /** Reading time left at this item's own speed. */
+    val hoursLeft: Double? = null,
 )
 
 data class Recommendation(val item: LibraryItem, val score: Double, val reason: String)
@@ -71,6 +73,15 @@ data class OverallStats(
     val minutesLastWeek: Long = 0,
     val pagesThisWeek: Double = 0.0,
     val neverTouched: Int = 0,
+    val finishedThisYear: Int = 0,
+    val pagesThisYear: Double = 0.0,
+    val minutesThisYear: Long = 0,
+    /** Last 12 months, oldest first: "2026-12" to pages read. */
+    val pagesPerMonth: List<Pair<String, Long>> = emptyList(),
+    /** Last 26 weeks of daily minutes, oldest first, starting on a Monday. */
+    val heatmap: List<Pair<LocalDate, Long>> = emptyList(),
+    val avgRating: Double? = null,
+    val minutesTodayGoalPct: Int = 0,
 )
 
 object Analytics {
@@ -102,6 +113,9 @@ object Analytics {
         val b = toPercent(s.endPage, s.endPercent, pageCount)
         return if (a != null && b != null) max(0.0, b - a) else null
     }
+
+    private fun lastActivity(item: LibraryItem, sessions: List<ReadingSession>): Long =
+        sessions.filter { it.itemId == item.id }.maxOfOrNull { it.endedAt ?: it.startedAt } ?: item.updatedAt
 
     fun itemStats(
         item: LibraryItem,
@@ -160,6 +174,8 @@ object Analytics {
             predictedDaysLeft = daysLeft,
             predictedFinish = finish,
             openSession = mine.lastOrNull { it.isOpen },
+            hoursLeft = if (progress != null && progress < 100 && pct != null && hours > 0.01 && pct > 0)
+                (100.0 - progress) / (pct / hours) else null,
         )
     }
 
@@ -214,7 +230,7 @@ object Analytics {
             hours[h] += ((durationMs(s) ?: 0) / 60_000).toInt()
         }
         val finishedPerMonth = items.filter { it.status == ReadStatus.FINISHED }
-            .mapNotNull { item -> sessions.filter { it.itemId == item.id }.maxOfOrNull { it.endedAt ?: it.startedAt } ?: item.updatedAt }
+            .map { item -> item.finishedAt ?: lastActivity(item, sessions) }
             .groupingBy { date(it).withDayOfMonth(1).toString().substring(0, 7) }.eachCount()
             .toList().sortedBy { it.first }.takeLast(12)
 
@@ -223,7 +239,23 @@ object Analytics {
         fun mins(f: (ReadingSession) -> Boolean) = closed.filter(f).sumOf { (durationMs(it) ?: 0) / 60_000 }
         val touched = sessions.map { it.itemId }.toSet()
 
+        val year = today.year
+        val yearStart = today.withDayOfYear(1)
+        val heatStart = today.minusWeeks(25).with(DayOfWeek.MONDAY)
+        val minsByDay = closed.groupBy { date(it.startedAt) }.mapValues { (_, v) -> v.sumOf { (durationMs(it) ?: 0) / 60_000 } }
+        val months = (11 downTo 0).map { today.withDayOfMonth(1).minusMonths(it.toLong()) }
+        val pagesByMonth = closed.groupBy { date(it.startedAt).withDayOfMonth(1) }
+            .mapValues { (_, v) -> v.sumOf { pagesIn(it, byId[it.itemId]?.pageCount) ?: 0.0 }.toLong() }
+
         return OverallStats(
+            finishedThisYear = items.count { it.status == ReadStatus.FINISHED &&
+                date(it.finishedAt ?: lastActivity(it, sessions)).year == year },
+            pagesThisYear = closed.filter { !date(it.startedAt).isBefore(yearStart) }.sumOf { pagesIn(it, byId[it.itemId]?.pageCount) ?: 0.0 },
+            minutesThisYear = mins { !date(it.startedAt).isBefore(yearStart) },
+            pagesPerMonth = months.map { it.toString().substring(0, 7) to (pagesByMonth[it] ?: 0L) },
+            heatmap = generateSequence(heatStart) { it.plusDays(1) }.takeWhile { !it.isAfter(today) }
+                .map { it to (minsByDay[it] ?: 0L) }.toList(),
+            avgRating = items.mapNotNull { it.rating }.takeIf { it.isNotEmpty() }?.average()?.div(2.0),
             minutesToday = mins { date(it.startedAt) == today },
             minutesThisWeek = mins { it.startedAt >= weekAgo },
             minutesLastWeek = mins { it.startedAt in twoWeeksAgo until weekAgo },

@@ -63,6 +63,8 @@ import app.readshelf.ui.AppViewModel
 import app.readshelf.ui.BarChart
 import app.readshelf.ui.Cover
 import app.readshelf.ui.HBars
+import app.readshelf.ui.Heatmap
+import app.readshelf.ui.Ring
 import app.readshelf.ui.SectionCard
 import app.readshelf.ui.icon
 import app.readshelf.ui.label
@@ -80,6 +82,7 @@ fun DashboardScreen(vm: AppViewModel, open: (String) -> Unit, add: () -> Unit = 
     val recs by vm.recommendations.collectAsState()
     val discover by vm.discover.collectAsState()
     val update by vm.update.collectAsState()
+    val appearance by vm.appearance.collectAsState()
     LaunchedEffect(o.genreMinutes.firstOrNull()?.first, o.genreCounts.firstOrNull()?.first) { vm.loadDiscover() }
 
     val reading = items.filter { it.status == ReadStatus.READING }
@@ -146,6 +149,46 @@ fun DashboardScreen(vm: AppViewModel, open: (String) -> Unit, add: () -> Unit = 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Tile(Icons.AutoMirrored.Filled.MenuBook, "${o.sessionsLast7}", "Sessions this week", Modifier.weight(1f))
                     Tile(Icons.Default.TaskAlt, "${o.finished}", "Finished", Modifier.weight(1f))
+                }
+            }
+        }
+
+        item {
+            Box(Modifier.padding(horizontal = 16.dp)) {
+                SectionCard("Goals") {
+                    val year = java.time.LocalDate.now().year
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Ring(o.minutesToday.toFloat() / appearance.goalMinutesPerDay.coerceAtLeast(1),
+                                "${o.minutesToday}", "of ${appearance.goalMinutesPerDay} min")
+                            Text("Today", style = MaterialTheme.typography.labelMedium)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Ring(o.finishedThisYear.toFloat() / appearance.goalBooksPerYear.coerceAtLeast(1),
+                                "${o.finishedThisYear}", "of ${appearance.goalBooksPerYear} books")
+                            Text("$year challenge", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    val dayOfYear = java.time.LocalDate.now().dayOfYear
+                    val expected = appearance.goalBooksPerYear * dayOfYear / 365.0
+                    Text(
+                        when {
+                            o.finishedThisYear >= appearance.goalBooksPerYear -> "Challenge complete. Brilliant!"
+                            o.finishedThisYear >= expected -> "On track: %.1f books ahead of schedule.".format(o.finishedThisYear - expected)
+                            else -> "%.1f books behind schedule. Change goals in Settings.".format(expected - o.finishedThisYear)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+
+        item {
+            Box(Modifier.padding(horizontal = 16.dp)) {
+                SectionCard("Reading calendar (26 weeks)") {
+                    Heatmap(o.heatmap)
+                    Text("${o.heatmap.count { it.second > 0 }} reading days · longest streak ${o.longestStreakDays} days",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -219,6 +262,25 @@ fun DashboardScreen(vm: AppViewModel, open: (String) -> Unit, add: () -> Unit = 
             }
             item { Text("Tap a cover to add it to your want-to-read list.", Modifier.padding(horizontal = 16.dp),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+
+        item {
+            Box(Modifier.padding(horizontal = 16.dp)) {
+                SectionCard("${java.time.LocalDate.now().year} so far") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        YearStat("${o.finishedThisYear}", "books", Modifier.weight(1f))
+                        YearStat("%,.0f".format(o.pagesThisYear), "pages", Modifier.weight(1f))
+                        YearStat("${o.minutesThisYear / 60}h", "reading", Modifier.weight(1f))
+                        YearStat(o.avgRating?.let { "%.1f★".format(it) } ?: "–", "avg rating", Modifier.weight(1f))
+                    }
+                    if (o.pagesPerMonth.any { it.second > 0 }) {
+                        Text("Pages per month", style = MaterialTheme.typography.labelLarge)
+                        BarChart(o.pagesPerMonth.map { it.second }, Modifier.fillMaxWidth().height(80.dp))
+                        Row { o.pagesPerMonth.forEach { Text(java.time.Month.of(it.first.takeLast(2).toInt()).getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                            Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center) } }
+                    }
+                }
+            }
         }
 
         item {
@@ -360,5 +422,13 @@ private fun Donut(values: List<Float>, modifier: Modifier) {
                 style = Stroke(stroke, cap = StrokeCap.Butt))
             start += sweep
         }
+    }
+}
+
+@Composable
+private fun YearStat(value: String, label: String, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

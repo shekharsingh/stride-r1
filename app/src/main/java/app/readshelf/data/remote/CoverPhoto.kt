@@ -37,7 +37,7 @@ object CoverPhoto {
         val all = lines.map { it.first.trim() }.filter { it.isNotEmpty() }
         if (all.isEmpty()) return null
         val digits = all.joinToString(" ").filter { it.isDigit() || it == 'X' }
-        val isbn = Regex("97[89]\\d{10}").find(digits)?.value
+        val isbn = Isbn.extract(digits)
         val candidates = lines
             .map { it.first.trim() to it.second }
             .filter { (t, _) -> t.count { it.isLetter() } >= 2 && !noise.containsMatchIn(t) && t.length <= 60 }

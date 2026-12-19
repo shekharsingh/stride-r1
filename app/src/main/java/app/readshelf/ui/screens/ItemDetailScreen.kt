@@ -39,7 +39,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.LaunchedEffect
+import app.readshelf.data.db.Quote
+import app.readshelf.data.db.ReadStatus
+import app.readshelf.ui.StarRating
+import kotlinx.coroutines.delay
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.platform.testTag
@@ -106,8 +112,28 @@ fun ItemDetailScreen(vm: AppViewModel, id: String, back: () -> Unit, edit: () ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (s.openSession == null) Button({ progressDialog = true }, Modifier.testTag("start")) { Text("Start $verb") }
                     else Button({ progressDialog = false }, Modifier.testTag("stop")) { Text("Stop $verb") }
-                    if (s.openSession != null) Text("Started ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(s.openSession!!.startedAt))}",
-                        Modifier.padding(top = 12.dp), style = MaterialTheme.typography.labelMedium)
+                    s.openSession?.let { open -> LiveTimer(open.startedAt) }
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StarRating(book.rating, 28.dp) { vm.save(book.copy(rating = it)) }
+                    book.review?.let { Text("“$it”", style = MaterialTheme.typography.bodyMedium) }
+                    if (book.lentTo != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Lent to ${book.lentTo}" + (book.lentAt?.let { " on ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it))}" } ?: ""),
+                            Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
+                        TextButton({ vm.save(book.copy(lentTo = null, lentAt = null)) }) { Text("Returned") }
+                    }
+                    if (book.series != null) {
+                        val inSeries = items.filter { it.series.equals(book.series, true) }.sortedBy { it.seriesNumber ?: 999.0 }
+                        val next = inSeries.firstOrNull { (it.seriesNumber ?: 0.0) > (book.seriesNumber ?: 0.0) && it.status != ReadStatus.FINISHED }
+                        Text("${book.series}" + (book.seriesNumber?.let { " · book ${if (it % 1.0 == 0.0) it.toInt() else it}" } ?: "") +
+                            " · ${inSeries.count { it.status == ReadStatus.FINISHED }} of ${inSeries.size} read" +
+                            (next?.let { " · next: ${it.title}" } ?: ""), style = MaterialTheme.typography.labelMedium)
+                    }
+                    if (book.tagList.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        book.tagList.forEach { t -> AssistChip({ openFilter(LibraryFilter(tag = t)) }, { Text("#$t") }) }
+                    }
                 }
             }
             item {
@@ -121,6 +147,7 @@ fun ItemDetailScreen(vm: AppViewModel, id: String, back: () -> Unit, edit: () ->
                     s.pagesPerHour?.let { Text("Rate: %.0f pages/hour".format(it)) }
                         ?: s.percentPerHour?.let { Text("Rate: %.1f%% per hour".format(it)) }
                     s.daysSinceLast?.let { Text(if (it == 0L) "Last read today" else "Last read $it days ago") }
+                    s.hoursLeft?.let { Text("About %.1f hours of reading left at your pace".format(it)) }
                     s.predictedFinish?.let {
                         Text("Predicted finish: ${it.format(DateTimeFormatter.ofPattern("EEE d MMM yyyy"))} (${s.predictedDaysLeft} days)",
                             color = MaterialTheme.colorScheme.primary)
@@ -129,6 +156,7 @@ fun ItemDetailScreen(vm: AppViewModel, id: String, back: () -> Unit, edit: () ->
             }
             book.description?.let { d -> item { SectionCard("About") { Text(d, style = MaterialTheme.typography.bodySmall) } } }
             book.notes?.let { n -> item { SectionCard("Notes") { Text(n) } } }
+            item { QuotesSection(vm, book.id) }
             if (mine.isNotEmpty()) item { Text("Sessions", style = MaterialTheme.typography.titleMedium) }
             items(mine, key = { it.id }) { ss ->
                 val df = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
@@ -192,4 +220,57 @@ private fun ProgressDialog(book: LibraryItem, starting: Boolean, onDismiss: () -
         },
         dismissButton = { OutlinedButton(onDismiss) { Text("Cancel") } },
     )
+}
+
+@Composable
+private fun LiveTimer(startedAt: Long) {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(startedAt) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+    val secs = ((now - startedAt) / 1000).coerceAtLeast(0)
+    Text("⏱ %d:%02d:%02d".format(secs / 3600, secs / 60 % 60, secs % 60), Modifier.padding(top = 10.dp),
+        style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+}
+
+@Composable
+private fun QuotesSection(vm: AppViewModel, itemId: String) {
+    val all by vm.quotes.collectAsState()
+    val mine = all.filter { it.itemId == itemId }
+    var adding by remember { mutableStateOf<String?>(null) }
+    SectionCard("Quotes and notes") {
+        mine.forEach { q ->
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (q.type == "quote") "“${q.text}”" else q.text, style = MaterialTheme.typography.bodyMedium)
+                    q.page?.let { Text("page $it", style = MaterialTheme.typography.labelSmall) }
+                }
+                IconButton({ vm.deleteQuote(q) }) { Icon(Icons.Default.Delete, "Delete") }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton({ adding = "quote" }) { Text("Add quote") }
+            OutlinedButton({ adding = "note" }) { Text("Add note") }
+        }
+    }
+    adding?.let { type ->
+        var text by remember { mutableStateOf("") }
+        var page by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { adding = null },
+            title = { Text(if (type == "quote") "Save a quote" else "Add a note") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), minLines = 3, label = { Text(if (type == "quote") "Quote" else "Note") })
+                    OutlinedTextField(page, { page = it.filter(Char::isDigit) }, label = { Text("Page (optional)") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    if (text.isNotBlank()) vm.saveQuote(Quote(java.util.UUID.randomUUID().toString(), itemId, text.trim(), page.toIntOrNull(), type))
+                    adding = null
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton({ adding = null }) { Text("Cancel") } },
+        )
+    }
 }
