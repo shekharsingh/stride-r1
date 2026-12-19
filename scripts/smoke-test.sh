@@ -7,18 +7,28 @@ mkdir -p "$OUT"
 adb install -r "$APK" || exit 1
 adb logcat -c
 FAILS=0
+read -r W H < <(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr 'x' ' ')
+scroll() { adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 500; }
 
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml; }
 shot() { sleep "${2:-3}"; adb exec-out screencap -p > "$OUT/$1.png"; dump > "$OUT/$1.xml"; }
 
+scrollv() {
+  if [ "$1" = down ]; then adb shell input swipe $((W/2)) $((H*2/3)) $((W/2)) $((H/3)) 400
+  else adb shell input swipe $((W/2)) $((H/3)) $((W/2)) $((H*2/3)) 400; fi
+  sleep 1
+}
+
 # tap <resource-id or exact text>
 tap() {
   local b="" try
-  for try in 1 2 3 4; do
+  for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    # After a few plain retries, scroll down (then up) looking for it.
+    if [ $try -gt 3 ] && [ $try -le 6 ]; then scrollv down; elif [ $try -gt 6 ]; then scrollv up; fi
     b=$(dump | tr '>' '\n' | grep -E "(resource-id|text|content-desc)=\"$1\"" | head -1 \
         | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]')
     [ -n "$b" ] && break
-    sleep 2
+    [ $try -le 3 ] && sleep 2
   done
   if [ -z "$b" ]; then echo "could not find '$1'"; FAILS=$((FAILS+1)); return 1; fi
   local x1 y1 x2 y2
@@ -53,13 +63,13 @@ tap view-cards && shot 14-library-cards 4
 tap sort && shot 15-sort-menu 2
 adb shell input keyevent KEYCODE_BACK; sleep 1
 tap tab-dashboard && shot 16-dashboard 5
-adb shell input swipe 300 1500 300 300 600; shot 16b-dashboard-goals 2
-adb shell input swipe 300 1500 300 300 600; shot 16c-dashboard-calendar 2
-adb shell input swipe 300 1500 300 300 600; shot 16d-dashboard-year 2
+scroll; shot 16b-dashboard-goals 2
+scroll; shot 16c-dashboard-calendar 2
+scroll; shot 16d-dashboard-year 2
 tap tab-settings && shot 17-settings 2
-adb shell input swipe 300 1500 300 300 600; shot 17b-settings 2
-adb shell input swipe 300 1500 300 300 600; shot 17c-settings-data 2
-adb shell input swipe 300 1500 300 300 600; shot 17d-settings-import 2
+scroll; shot 17b-settings 2
+scroll; shot 17c-settings-data 2
+scroll; shot 17d-settings-import 2
 tap tab-library; tap tab-settings
 tap theme-Ocean && sleep 1 && tap font-Serif && shot 18-settings-ocean 2
 tap tab-dashboard && shot 19-dashboard-ocean 4

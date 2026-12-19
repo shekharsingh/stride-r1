@@ -49,6 +49,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -81,7 +84,9 @@ fun EditItemScreen(vm: AppViewModel, id: String?, done: (String?) -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
+    val keyboard = LocalSoftwareKeyboardController.current
     fun lookup(byIsbn: String? = null) = scope.launch {
+        keyboard?.hide()
         // Typing an ISBN in the title box works like scanning it.
         val isbn = byIsbn ?: draft.title.takeIf { Isbn.looksLikeIsbn(it) }?.let { Isbn.extract(it) }
         searching = true; status = if (isbn != null) "Looking up ISBN $isbn…" else null
@@ -155,7 +160,9 @@ fun EditItemScreen(vm: AppViewModel, id: String?, done: (String?) -> Unit) {
                 ItemKind.entries.forEach { k -> FilterChip(draft.kind == k, { draft = draft.copy(kind = k) }, { Text(k.label()) }) }
             }
             OutlinedTextField(draft.title, { draft = draft.copy(title = it) }, Modifier.fillMaxWidth().testTag("title"),
-                label = { Text("Title") }, singleLine = true,
+                label = { Text("Title or ISBN") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { if (draft.title.isNotBlank()) lookup() }),
                 trailingIcon = { IconButton({ lookup() }, enabled = draft.title.isNotBlank()) { Icon(Icons.Default.Search, "Find online") } })
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button({ lookup() }, Modifier.testTag("find"), enabled = draft.title.isNotBlank()) { Text("Find cover & details") }
