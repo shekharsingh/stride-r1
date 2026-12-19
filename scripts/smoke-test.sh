@@ -77,6 +77,7 @@ scroll; shot 17d-settings-import 2
 scroll; shot 17e-settings-ai 2
 scroll; shot 17f-settings-notion 2
 tap tab-library; tap tab-settings
+for i in 1 2 3 4 5 6 7 8 9 10; do scrollv up; done
 tap theme-Ocean && sleep 1 && tap font-Serif && shot 18-settings-ocean 2
 tap tab-dashboard && shot 19-dashboard-ocean 4
 tap tab-settings && tap theme-Sakura && tap tab-dashboard && shot 20-dashboard-sakura 4
