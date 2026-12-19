@@ -15,6 +15,8 @@ import app.readshelf.data.remote.MetadataCandidate
 import app.readshelf.data.remote.MetadataService
 import app.readshelf.domain.Analytics
 import app.readshelf.update.AppUpdater
+import app.readshelf.ui.theme.Appearance
+import app.readshelf.ui.theme.AppearanceStore
 import app.readshelf.update.UpdateInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -53,9 +55,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val items: StateFlow<List<LibraryItem>> = repo.items.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val sessions: StateFlow<List<ReadingSession>> = repo.sessions.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    private val appearanceStore = app.readshelf.ui.theme.AppearanceStore(app)
-    val appearance = appearanceStore.flow.stateIn(viewModelScope, SharingStarted.Eagerly, app.readshelf.ui.theme.Appearance())
-    fun setAppearance(a: app.readshelf.ui.theme.Appearance) = viewModelScope.launch { appearanceStore.save(a) }
+    private val appearanceStore = AppearanceStore(app)
+    val appearance = appearanceStore.flow.stateIn(viewModelScope, SharingStarted.Eagerly, Appearance())
+    fun setAppearance(a: Appearance) = viewModelScope.launch { appearanceStore.save(a) }
     fun markViewed(id: String) = viewModelScope.launch { repo.markViewed(id) }
 
     val settings: StateFlow<SyncSettings> = sl.settings.flow.stateIn(viewModelScope, SharingStarted.Eagerly, SyncSettings())
