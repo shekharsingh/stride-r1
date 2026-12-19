@@ -24,7 +24,17 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class SortBy { RECENT, TITLE, AUTHOR, PROGRESS }
+enum class SortBy(val label: String) {
+    RECENTLY_ADDED("Recently added"),
+    RECENTLY_READ("Recently read"),
+    MOST_READ("Most read (time)"),
+    MOST_OFTEN("Read most often"),
+    MOST_VIEWED("Most viewed"),
+    NEVER_TOUCHED("Never touched"),
+    NEARLY_DONE("Nearly finished"),
+    TITLE("Title A–Z"),
+    AUTHOR("Author A–Z"),
+}
 
 data class LibraryFilter(
     val query: String = "",
@@ -34,7 +44,7 @@ data class LibraryFilter(
     val status: ReadStatus? = null,
     val genre: String? = null,
     val author: String? = null,
-    val sort: SortBy = SortBy.RECENT,
+    val sort: SortBy = SortBy.RECENTLY_ADDED,
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -43,6 +53,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val items: StateFlow<List<LibraryItem>> = repo.items.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val sessions: StateFlow<List<ReadingSession>> = repo.sessions.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val appearanceStore = app.readshelf.ui.theme.AppearanceStore(app)
+    val appearance = appearanceStore.flow.stateIn(viewModelScope, SharingStarted.Eagerly, app.readshelf.ui.theme.Appearance())
+    fun setAppearance(a: app.readshelf.ui.theme.Appearance) = viewModelScope.launch { appearanceStore.save(a) }
+    fun markViewed(id: String) = viewModelScope.launch { repo.markViewed(id) }
+
     val settings: StateFlow<SyncSettings> = sl.settings.flow.stateIn(viewModelScope, SharingStarted.Eagerly, SyncSettings())
 
     val overall = combine(items, sessions) { i, s -> Analytics.overall(i, s) }
@@ -66,10 +81,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 (f.author == null || it.authorList.any { a -> a.equals(f.author, true) })
         }.let { l ->
             when (f.sort) {
-                SortBy.RECENT -> l.sortedByDescending { it.updatedAt }
+                SortBy.RECENTLY_ADDED -> l.sortedByDescending { it.addedAt }
+                SortBy.RECENTLY_READ -> l.sortedByDescending { stats[it.id]?.lastReadAt ?: 0 }
+                SortBy.MOST_READ -> l.sortedByDescending { stats[it.id]?.totalMinutes ?: 0 }
+                SortBy.MOST_OFTEN -> l.sortedByDescending { stats[it.id]?.sessions ?: 0 }
+                SortBy.MOST_VIEWED -> l.sortedByDescending { it.viewCount }
+                SortBy.NEVER_TOUCHED -> l.sortedWith(compareBy<LibraryItem>(
+                    { (stats[it.id]?.sessions ?: 0) + it.viewCount }, { it.addedAt }))
+                SortBy.NEARLY_DONE -> l.sortedByDescending {
+                    stats[it.id]?.progressPercent?.takeIf { p -> p < 100 && it.status != ReadStatus.FINISHED } ?: -1.0
+                }
                 SortBy.TITLE -> l.sortedBy { it.title.lowercase() }
                 SortBy.AUTHOR -> l.sortedBy { it.authorList.firstOrNull()?.lowercase() ?: "~" }
-                SortBy.PROGRESS -> l.sortedByDescending { stats[it.id]?.progressPercent ?: -1.0 }
             }
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())

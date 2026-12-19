@@ -2,26 +2,64 @@ package app.readshelf.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 
-private val Light = lightColorScheme(primary = Color(0xFF8A4B1F), secondary = Color(0xFF5E6B3A), tertiary = Color(0xFF2F5D7C))
-private val Dark = darkColorScheme(primary = Color(0xFFFFB68A), secondary = Color(0xFFC3D19A), tertiary = Color(0xFF9CCBEF))
+private fun scheme(t: AppTheme, dark: Boolean): ColorScheme {
+    val p = t.seed; val a = t.accent
+    return if (dark) darkColorScheme(
+        primary = lerp(p, Color.White, 0.25f), onPrimary = Color.Black,
+        primaryContainer = lerp(p, Color.Black, 0.45f), onPrimaryContainer = lerp(a, Color.White, 0.5f),
+        secondary = a, onSecondary = Color.Black,
+        secondaryContainer = lerp(a, Color.Black, 0.7f), onSecondaryContainer = lerp(a, Color.White, 0.6f),
+        tertiary = lerp(a, Color.White, 0.3f), tertiaryContainer = lerp(p, Color.Black, 0.6f),
+        background = t.darkBg, surface = t.darkBg,
+        surfaceVariant = lerp(t.darkBg, p, 0.14f), surfaceContainer = lerp(t.darkBg, p, 0.08f),
+        surfaceContainerHigh = lerp(t.darkBg, p, 0.12f), surfaceContainerHighest = lerp(t.darkBg, p, 0.16f),
+        surfaceContainerLow = lerp(t.darkBg, p, 0.05f),
+    ) else lightColorScheme(
+        primary = p, onPrimary = Color.White,
+        primaryContainer = lerp(a, Color.White, 0.55f), onPrimaryContainer = lerp(p, Color.Black, 0.5f),
+        secondary = lerp(p, a, 0.5f), secondaryContainer = lerp(a, Color.White, 0.7f),
+        onSecondaryContainer = lerp(p, Color.Black, 0.55f),
+        tertiary = lerp(p, Color.Black, 0.2f), tertiaryContainer = lerp(a, Color.White, 0.6f),
+        background = t.lightBg, surface = t.lightBg,
+        surfaceVariant = lerp(t.lightBg, a, 0.35f), surfaceContainer = lerp(t.lightBg, a, 0.18f),
+        surfaceContainerHigh = lerp(t.lightBg, a, 0.25f), surfaceContainerHighest = lerp(t.lightBg, a, 0.32f),
+        surfaceContainerLow = lerp(t.lightBg, a, 0.1f),
+    )
+}
+
+private fun Typography.with(a: Appearance): Typography {
+    fun TextStyle.f() = copy(fontFamily = a.font.family, fontSize = fontSize * a.textSize.scale,
+        lineHeight = lineHeight * a.textSize.scale)
+    return Typography(
+        displayLarge.f(), displayMedium.f(), displaySmall.f(), headlineLarge.f(), headlineMedium.f(), headlineSmall.f(),
+        titleLarge.f(), titleMedium.f(), titleSmall.f(), bodyLarge.f(), bodyMedium.f(), bodySmall.f(),
+        labelLarge.f(), labelMedium.f(), labelSmall.f(),
+    )
+}
 
 @Composable
-fun ReadShelfTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val ctx = LocalContext.current
-    val scheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        dark -> Dark
-        else -> Light
+fun ReadShelfTheme(appearance: Appearance = Appearance(), content: @Composable () -> Unit) {
+    val dark = when (appearance.dark) {
+        DarkMode.SYSTEM -> isSystemInDarkTheme()
+        DarkMode.LIGHT -> false
+        DarkMode.DARK -> true
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    val ctx = LocalContext.current
+    val colors = if (appearance.theme == AppTheme.System && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+    } else scheme(appearance.theme, dark)
+    MaterialTheme(colorScheme = colors, typography = Typography().with(appearance), content = content)
 }

@@ -17,7 +17,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -38,6 +42,7 @@ private val tabs = listOf(
     Tab("settings", "Settings", Icons.Default.Settings),
 )
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ReadShelfNav(vm: AppViewModel = viewModel()) {
     val nav = rememberNavController()
@@ -48,6 +53,7 @@ fun ReadShelfNav(vm: AppViewModel = viewModel()) {
     val route = entry?.destination?.route
 
     Scaffold(
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
             if (tabs.any { it.route == route }) NavigationBar {
@@ -61,19 +67,21 @@ fun ReadShelfNav(vm: AppViewModel = viewModel()) {
                             }
                         },
                         icon = { Icon(t.icon, null) }, label = { Text(t.label) },
+                        modifier = Modifier.testTag("tab-${t.route}"),
                     )
                 }
             }
         },
     ) { pad ->
         NavHost(nav, startDestination = "dashboard", modifier = Modifier.padding(pad)) {
-            composable("dashboard") { DashboardScreen(vm, open = { nav.navigate("item/$it") }) }
+            composable("dashboard") { DashboardScreen(vm, open = { nav.navigate("item/$it") }, add = { nav.navigate("edit/new") }) }
             composable("library") {
                 LibraryScreen(vm, open = { nav.navigate("item/$it") }, add = { nav.navigate("edit/new") })
             }
             composable("settings") { SettingsScreen(vm) }
             composable("item/{id}") { b ->
                 val id = b.arguments?.getString("id") ?: return@composable
+                LaunchedEffect(id) { vm.markViewed(id) }
                 ItemDetailScreen(vm, id, back = { nav.popBackStack() }, edit = { nav.navigate("edit/$id") },
                     openFilter = { f -> vm.filter.value = f; nav.navigate("library") })
             }

@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.readshelf.data.db.ItemKind
@@ -100,8 +101,8 @@ fun ItemDetailScreen(vm: AppViewModel, id: String, back: () -> Unit, edit: () ->
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (s.openSession == null) Button({ progressDialog = true }) { Text("Start $verb") }
-                    else Button({ progressDialog = false }) { Text("Stop $verb") }
+                    if (s.openSession == null) Button({ progressDialog = true }, Modifier.testTag("start")) { Text("Start $verb") }
+                    else Button({ progressDialog = false }, Modifier.testTag("stop")) { Text("Stop $verb") }
                     if (s.openSession != null) Text("Started ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(s.openSession!!.startedAt))}",
                         Modifier.padding(top = 12.dp), style = MaterialTheme.typography.labelMedium)
                 }
@@ -173,7 +174,8 @@ private fun ProgressDialog(book: LibraryItem, starting: Boolean, onDismiss: () -
                 }
                 OutlinedTextField(text, { text = it.filter { c -> c.isDigit() || c == '.' } },
                     label = { Text(if (byPercent) "Percent complete" else "Page number") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
+                    modifier = Modifier.testTag("progress-input"))
                 Text("Leave empty if you don't know.", style = MaterialTheme.typography.labelSmall)
             }
         },
@@ -181,7 +183,7 @@ private fun ProgressDialog(book: LibraryItem, starting: Boolean, onDismiss: () -
             TextButton({
                 if (byPercent) onSave(null, text.toDoubleOrNull()?.coerceIn(0.0, 100.0))
                 else onSave(text.toDoubleOrNull()?.toInt(), null)
-            }) { Text("Save") }
+            }, Modifier.testTag("progress-save")) { Text("Save") }
         },
         dismissButton = { OutlinedButton(onDismiss) { Text("Cancel") } },
     )

@@ -43,6 +43,9 @@ data class LibraryItem(
     val location: String? = null,
     val rating: Int? = null,
     val notes: String? = null,
+    /** How many times the detail page was opened (for "most viewed"). */
+    val viewCount: Int = 0,
+    val lastViewedAt: Long? = null,
     val addedAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
 ) {

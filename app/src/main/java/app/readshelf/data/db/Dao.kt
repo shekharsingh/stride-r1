@@ -26,6 +26,10 @@ interface ItemDao {
     @Upsert
     suspend fun upsert(item: LibraryItem)
 
+    /** Doesn't touch updatedAt, so viewing an item never wins a sync merge. */
+    @Query("UPDATE items SET viewCount = viewCount + 1, lastViewedAt = :at WHERE id = :id")
+    suspend fun markViewed(id: String, at: Long)
+
     @Delete
     suspend fun delete(item: LibraryItem)
 }

@@ -1,6 +1,28 @@
 package app.readshelf.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import app.readshelf.ui.theme.AppFont
+import app.readshelf.ui.theme.AppTheme
+import app.readshelf.ui.theme.DarkMode
+import app.readshelf.ui.theme.LibraryView
+import app.readshelf.ui.theme.TextSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +58,7 @@ fun SettingsScreen(vm: AppViewModel) {
 
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
+        AppearanceSection(vm)
         SectionCard("Sync with Rabbit R1") {
             Text("The R1 agent and this app share a reading log stored in a private GitHub repo. " +
                 "Create a fine-grained token with Contents read and write access to that repo (and to the app repo for updates).",
@@ -62,6 +85,48 @@ fun SettingsScreen(vm: AppViewModel) {
             Button({ vm.saveSettings(s); vm.checkUpdate(manual = true) }) { Text("Check for updates") }
             Text("New builds are published to GitHub Releases automatically; the app checks on launch.",
                 style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AppearanceSection(vm: AppViewModel) {
+    val a by vm.appearance.collectAsState()
+    SectionCard("Appearance") {
+        Text("Theme", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppTheme.entries.forEach { t ->
+                Column(Modifier.clickable { vm.setAppearance(a.copy(theme = t)) }.testTag("theme-${t.name}"),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(44.dp).clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(t.seed, t.accent)))
+                        .border(if (a.theme == t) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape),
+                        contentAlignment = Alignment.Center) {
+                        if (a.theme == t) Icon(Icons.Default.Check, null, tint = Color.White)
+                    }
+                    Text(t.label, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        Text("Light or dark", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            DarkMode.entries.forEach { d -> FilterChip(a.dark == d, { vm.setAppearance(a.copy(dark = d)) }, { Text(d.label) }) }
+        }
+        Text("Font", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AppFont.entries.forEach { f ->
+                FilterChip(a.font == f, { vm.setAppearance(a.copy(font = f)) },
+                    { Text(f.label, fontFamily = f.family) }, Modifier.testTag("font-${f.name}"))
+            }
+        }
+        Text("Text size", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TextSize.entries.forEach { z -> FilterChip(a.textSize == z, { vm.setAppearance(a.copy(textSize = z)) }, { Text(z.label) }) }
+        }
+        Text("Library view", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LibraryView.entries.forEach { v -> FilterChip(a.libraryView == v, { vm.setAppearance(a.copy(libraryView = v)) }, { Text(v.label) }) }
         }
     }
 }

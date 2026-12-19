@@ -16,6 +16,7 @@ class LibraryRepository(private val db: AppDatabase) {
     fun item(id: String) = db.items().observe(id)
     fun sessionsFor(id: String) = db.sessions().observeForItem(id)
 
+    suspend fun markViewed(id: String) = db.items().markViewed(id, System.currentTimeMillis())
     suspend fun save(item: LibraryItem) = db.items().upsert(item.copy(updatedAt = System.currentTimeMillis()))
     suspend fun delete(item: LibraryItem) {
         db.sessions().all().filter { it.itemId == item.id }.forEach { deleteSession(it) }

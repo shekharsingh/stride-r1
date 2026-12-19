@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.readshelf.data.LibraryRepository
@@ -100,26 +101,26 @@ fun EditItemScreen(vm: AppViewModel, id: String?, done: (String?) -> Unit) {
             title = { Text(if (original == null) "Add to library" else "Edit") },
             navigationIcon = { IconButton({ done(null) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } },
             actions = {
-                TextButton(enabled = draft.title.isNotBlank(), onClick = { vm.save(draft); done(draft.id) }) { Text("Save") }
+                TextButton(enabled = draft.title.isNotBlank(), onClick = { vm.save(draft); done(draft.id) }, modifier = Modifier.testTag("save")) { Text("Save") }
             },
         )
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ItemKind.entries.forEach { k -> FilterChip(draft.kind == k, { draft = draft.copy(kind = k) }, { Text(k.label()) }) }
             }
-            OutlinedTextField(draft.title, { draft = draft.copy(title = it) }, Modifier.fillMaxWidth(),
+            OutlinedTextField(draft.title, { draft = draft.copy(title = it) }, Modifier.fillMaxWidth().testTag("title"),
                 label = { Text("Title") }, singleLine = true,
                 trailingIcon = { IconButton({ lookup() }, enabled = draft.title.isNotBlank()) { Icon(Icons.Default.Search, "Find online") } })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ lookup() }, enabled = draft.title.isNotBlank()) { Text("Find cover & details") }
+                Button({ lookup() }, Modifier.testTag("find"), enabled = draft.title.isNotBlank()) { Text("Find cover & details") }
                 if (draft.kind != ItemKind.GAME) OutlinedButton(::scan) {
                     Icon(Icons.Default.QrCodeScanner, null); Spacer(Modifier.width(6.dp)); Text("Scan ISBN")
                 }
             }
             if (searching) CircularProgressIndicator()
             status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            candidates.take(8).forEach { c ->
-                Row(Modifier.fillMaxWidth().clickable { draft = draft.applyCandidate(c); candidates = emptyList() }.padding(vertical = 4.dp),
+            candidates.take(8).forEachIndexed { i, c ->
+                Row(Modifier.fillMaxWidth().testTag("candidate-$i").clickable { draft = draft.applyCandidate(c); candidates = emptyList() }.padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Cover(c.coverUrl, draft.kind, 40.dp)
                     Spacer(Modifier.width(10.dp))

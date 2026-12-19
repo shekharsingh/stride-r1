@@ -66,6 +66,11 @@ data class OverallStats(
     val minutesByWeekday: Map<DayOfWeek, Long>,
     val minutesByHour: IntArray,
     val finishedPerMonth: List<Pair<String, Int>>,
+    val minutesToday: Long = 0,
+    val minutesThisWeek: Long = 0,
+    val minutesLastWeek: Long = 0,
+    val pagesThisWeek: Double = 0.0,
+    val neverTouched: Int = 0,
 )
 
 object Analytics {
@@ -213,7 +218,17 @@ object Analytics {
             .groupingBy { date(it).withDayOfMonth(1).toString().substring(0, 7) }.eachCount()
             .toList().sortedBy { it.first }.takeLast(12)
 
+        val weekAgo = now - 7 * DAY_MS
+        val twoWeeksAgo = now - 14 * DAY_MS
+        fun mins(f: (ReadingSession) -> Boolean) = closed.filter(f).sumOf { (durationMs(it) ?: 0) / 60_000 }
+        val touched = sessions.map { it.itemId }.toSet()
+
         return OverallStats(
+            minutesToday = mins { date(it.startedAt) == today },
+            minutesThisWeek = mins { it.startedAt >= weekAgo },
+            minutesLastWeek = mins { it.startedAt in twoWeeksAgo until weekAgo },
+            pagesThisWeek = closed.filter { it.startedAt >= weekAgo }.sumOf { pagesIn(it, byId[it.itemId]?.pageCount) ?: 0.0 },
+            neverTouched = items.count { it.id !in touched && it.viewCount == 0 },
             totalItems = items.size,
             byKind = ItemKind.entries.associateWith { k -> items.count { it.kind == k } },
             physical = items.count { it.format == app.readshelf.data.db.ItemFormat.PHYSICAL },
