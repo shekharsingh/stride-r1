@@ -134,7 +134,7 @@ object Analytics {
             val perDay = gained / spanDays
             if (perDay > 0.0) {
                 daysLeft = ceil((100.0 - progress) / perDay).toInt()
-                finish = LocalDate.now(zone).plusDays(daysLeft.toLong())
+                finish = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().plusDays(daysLeft.toLong())
             }
         }
 
@@ -173,7 +173,7 @@ object Analytics {
         val pageHours = pageSessions.sumOf { it.second } / 3_600_000.0
 
         fun date(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
-        val today = LocalDate.now(zone)
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         val readDays = sessions.map { date(it.startedAt) }.toSortedSet()
 
         var current = 0

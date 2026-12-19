@@ -3,7 +3,7 @@ package app.readshelf.ui
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.LibraryBooks
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -34,7 +34,7 @@ import app.readshelf.ui.screens.SettingsScreen
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 private val tabs = listOf(
     Tab("dashboard", "Dashboard", Icons.Default.Dashboard),
-    Tab("library", "Library", Icons.Default.LibraryBooks),
+    Tab("library", "Library", Icons.AutoMirrored.Filled.LibraryBooks),
     Tab("settings", "Settings", Icons.Default.Settings),
 )
 

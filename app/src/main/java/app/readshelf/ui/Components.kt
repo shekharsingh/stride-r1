@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.Card
@@ -37,7 +37,7 @@ import app.readshelf.data.db.LibraryItem
 import coil.compose.SubcomposeAsyncImage
 
 fun ItemKind.icon() = when (this) {
-    ItemKind.BOOK -> Icons.Default.MenuBook
+    ItemKind.BOOK -> Icons.AutoMirrored.Filled.MenuBook
     ItemKind.MAGAZINE -> Icons.Default.Newspaper
     ItemKind.GAME -> Icons.Default.SportsEsports
 }
