@@ -14,10 +14,16 @@ An r1 **creation** (a 240×282 web app) with three parts on its front page:
   Each category is set to show its notes **all together**, **month-wise** or **week-wise** in the List view.
 - **Sub-categories** also get their own colour (tap one to cycle its colour). **Priorities** are colour-coded:
   High red, Medium amber, Low green, None grey.
-- **Views** (top bar): ☰ List (by category, then by month or week) · ▦ Board (sticky notes, coloured by
+- **Views** (top bar): ▭ Cards (one big note at a time; the scroll wheel flips through them, the side button
+  opens the current one) · ☰ List (by category, then by month or week) · ▦ Board (sticky notes, coloured by
   category, or by the colour you pick for that note) · ⚑ Priority · 7 Week · 31 Month calendar.
 - A post-it is either a **simple note** or a **reminder**: turn on 🔔 in the editor and pick a date and time.
   Only reminders appear in the Reminders tab. Reminders ring, flash and show a banner when due; 💤 snoozes 10 minutes.
+
+## Themes
+
+⚙ Settings → Theme: Rabbit (orange on black, default), Ocean, Forest, Sakura, Violet, Mono and Paper (light).
+All colours come from CSS variables in `css/app.css`, so a new theme is one line there plus an entry in `THEMES` in `js/app.js`.
 
 ## Voice dictation
 

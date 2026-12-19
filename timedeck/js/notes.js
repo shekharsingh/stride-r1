@@ -16,6 +16,7 @@ export const PRIORITIES = [
 ];
 export const prio = (k) => PRIORITIES.find((p) => p.k === k) || PRIORITIES[3];
 export const VIEWS = [
+  { k: 'card', name: 'Cards', icon: '▭' },
   { k: 'list', name: 'List', icon: '☰' },
   { k: 'board', name: 'Board', icon: '▦' },
   { k: 'priority', name: 'Priority', icon: '⚑' },

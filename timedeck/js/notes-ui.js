@@ -112,7 +112,22 @@ export function notesViews(ctx) {
       const chips = [`<button data-act="filter" data-arg="all" class="chip2 ${st.filter === 'all' ? 'on' : ''}">All ${st.items.length}</button>`]
         .concat(st.cats.map((c) => `<button data-act="filter" data-arg="${c.id}" class="chip2 ${st.filter === c.id ? 'on' : ''}" style="--c:${c.color}">${esc(c.name)} ${st.items.filter((n) => n.catId === c.id).length}</button>`)).join('');
       let body = '';
-      if (st.view === 'list') {
+      if (st.view === 'card') {
+        const list = N.sortNotes(items);
+        if (!list.length) body = empty('No notes yet. Tap ＋ or 🎤 to add one.');
+        else {
+          st.cardIdx = Math.max(0, Math.min(st.cardIdx || 0, list.length - 1));
+          const n = list[st.cardIdx], c = cat(n.catId), s = sub(c, n.subId), p = N.prio(n.priority), col = N.noteColor(n, c);
+          body = `<div class="cardnav"><button data-act="card" data-arg="-1" ${st.cardIdx ? '' : 'disabled'}>‹</button>
+              <span>${st.cardIdx + 1} / ${list.length}</span><button data-act="card" data-arg="1" ${st.cardIdx < list.length - 1 ? '' : 'disabled'}>›</button></div>
+            <div class="bigcard ${n.done ? 'done' : ''}" data-act="edit" data-arg="${n.id}" style="--c:${col};--ink:${N.inkFor(col)}">
+              <div class="bc-head"><span>${esc(c.name)}${s ? ' · ' + esc(s.name) : ''}</span>${n.priority !== 'none' ? `<b style="background:${p.color}">${p.name}</b>` : ''}</div>
+              <div class="bc-text">${esc(n.text)}</div>
+              <div class="bc-foot">${n.remindAt ? `🔔 ${fmtWhen(n.remindAt)} · <span class="rwhen" data-at="${n.remindAt}">${fmtUntil(n.remindAt, Date.now())}</span>` : `📅 ${fmtDay(N.noteDay(n))}`}</div>
+            </div>
+            <div class="ctrl"><button data-act="toggle" data-arg="${n.id}">${n.done ? '↺ Undo' : '✓ Done'}</button><button data-act="edit" data-arg="${n.id}">✎ Edit</button></div>`;
+        }
+      } else if (st.view === 'list') {
         const cats = st.filter === 'all' ? st.cats : [cat(st.filter)];
         body = cats.map((c) => {
           const its = items.filter((n) => n.catId === c.id);
@@ -152,7 +167,7 @@ export function notesViews(ctx) {
     },
     act: {
       view(v) { NS().view = v; save(); rebuild(); },
-      filter(f) { NS().filter = f; save(); rebuild(); },
+      filter(f) { NS().filter = f; NS().cardIdx = 0; save(); rebuild(); },
       add() { openEditor(null, 'notes'); },
       voice() { openEditor(null, 'notes'); dictate(); },
       addOn(d) { openEditor(null, 'notes'); draft.date = d; rebuild(); },
@@ -165,9 +180,17 @@ export function notesViews(ctx) {
         NS().cursor = N.ymd(c); save(); rebuild();
       },
       day(d) { NS().selDay = d; save(); rebuild(); },
+      card(d) {
+        const n = visible().length;
+        NS().cardIdx = Math.max(0, Math.min((NS().cardIdx || 0) + d, n - 1)); save(); rebuild();
+      },
     },
-    wheel(d) { ctx.scroll(d * 50); },
-    click() { this.act.add(); },
+    update(now) { document.querySelectorAll('.rwhen').forEach((el) => { el.textContent = fmtUntil(el.dataset.at, now); }); },
+    wheel(d) { if (NS().view === 'card') this.act.card(d); else ctx.scroll(d * 50); },
+    click() {
+      if (NS().view === 'card') { const n = N.sortNotes(visible())[NS().cardIdx || 0]; if (n) { this.act.edit(n.id); return; } }
+      this.act.add();
+    },
     long() { this.act.voice(); },
     longEnd() { stopDictation(); },
   };

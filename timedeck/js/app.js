@@ -9,9 +9,16 @@ const clockTime = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', m
 const secsLabel = (s) => (s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`);
 
 // ---------------------------------------------------------------- state
+export const THEMES = [
+  ['orange', 'Rabbit', '#000', '#ff7a00'], ['ocean', 'Ocean', '#0d1726', '#3fa9ff'], ['forest', 'Forest', '#0e1a12', '#35d07f'],
+  ['sakura', 'Sakura', '#1e1019', '#ff6fae'], ['violet', 'Violet', '#151024', '#a98bff'], ['mono', 'Mono', '#111', '#f0f0f0'],
+  ['paper', 'Paper (light)', '#f6f3ee', '#e8650a'],
+];
+const applyTheme = () => { document.documentElement.dataset.theme = S.settings.theme || 'orange'; };
+
 const DEFAULT_STATE = () => ({
   v: 1,
-  settings: { sound: true, vibrate: true, voice: false, askRating: true, warnSec: 60,
+  settings: { sound: true, vibrate: true, voice: false, askRating: true, warnSec: 60, theme: 'orange',
     stt: { endpoint: '', model: 'whisper-1', lang: 'en-US' },
     pomo: { ...E.DEFAULT_POMO }, micro: { ...E.DEFAULT_MICRO } },
   timer: { durMs: 10 * 60000, run: null },
@@ -451,7 +458,7 @@ views.pomodoro = {
     $('#ph').className = 'phase ' + st.kind;
     $('#clk').textContent = E.fmtLeft(st.remainingMs);
     $('#bar').style.width = `${(st.remainingMs / st.phaseMs) * 100}%`;
-    $('#bar').style.background = st.kind === 'work' ? '#ff7a00' : '#2ecc71';
+    $('#bar').style.background = st.kind === 'work' ? 'var(--accent)' : '#2ecc71';
     const inCycle = st.workDone % c.every;
     const today = sessions.filter((s) => s.type === 'pomodoro' && s.completed && new Date(s.end).toDateString() === new Date(now).toDateString()).length;
     $('#dots').innerHTML = Array.from({ length: c.every }, (_, i) => `<i class="${i < inCycle ? 'f' : ''}"></i>`).join('') + `<span class="muted"> ${today} today</span>`;
@@ -504,7 +511,7 @@ views.visual = {
     const st = S.visual, rem = Math.max(0, st.run ? st.durMs - E.elapsed(st.run, now) : st.durMs);
     const frac = rem / st.durMs, col = E.visualColor(frac);
     const pie = $('#pie');
-    pie.style.background = `conic-gradient(${col} ${frac * 360}deg, #1a1a1a 0)`;
+    pie.style.background = `conic-gradient(${col} ${frac * 360}deg, var(--surface2) 0)`;
     if (rem >= 60000) { $('#vmin').textContent = Math.ceil(rem / 60000); $('#vunit').textContent = 'min left'; }
     else { $('#vmin').textContent = Math.ceil(rem / 1000); $('#vunit').textContent = 'sec left'; }
     $('#vmin').style.color = col;
@@ -516,7 +523,7 @@ views.visual = {
     const vb = $('#vblocks');
     if (vb.dataset.k !== key) {
       vb.dataset.k = key;
-      vb.innerHTML = Array.from({ length: Math.min(total, 24) }, (_, i) => `<i style="background:${i < left ? col : '#222'}"></i>`).join('') + `<div class="muted">1 block = ${unit} min</div>`;
+      vb.innerHTML = Array.from({ length: Math.min(total, 24) }, (_, i) => `<i style="background:${i < left ? col : 'var(--surface2)'}"></i>`).join('') + `<div class="muted">1 block = ${unit} min</div>`;
     }
   },
   act: {
@@ -650,7 +657,7 @@ views.micro = {
     else box.innerHTML = `<div class="muted">Next break in</div><div class="big">${E.fmtLeft(st.remainingMs)}</div><div class="muted">${st.breaksDone} breaks taken${E.isPaused(r) ? ' · paused' : ''}</div>`;
     box.classList.toggle('brk', !!st?.inBreak);
     $('#bar').style.width = st ? `${(st.remainingMs / st.phaseMs) * 100}%` : '0%';
-    $('#bar').style.background = st?.inBreak ? '#2ecc71' : '#ff7a00';
+    $('#bar').style.background = st?.inBreak ? '#2ecc71' : 'var(--accent)';
     $('#b-skip').textContent = st?.inBreak ? '⏭ End break' : '⏭ Break now';
   },
   act: {
@@ -752,7 +759,8 @@ views.settings = {
   build() {
     const s = S.settings;
     const cb = (k, l) => `<label class="row"><input type="checkbox" data-set="${k}" ${s[k] ? 'checked' : ''}> ${l}</label>`;
-    return `${cb('askRating', 'Ask for an effectiveness score after each session')}
+    return `<h4>Theme</h4><div class="themes">${THEMES.map(([k, name, bg, ac]) => `<button data-act="theme" data-arg="${k}" class="th ${s.theme === k ? 'on' : ''}" style="background:${bg};color:${ac};border-color:${s.theme === k ? ac : 'var(--line)'}"><i style="background:${ac}"></i>${name}</button>`).join('')}</div>
+      <h4>Behaviour</h4>${cb('askRating', 'Ask for an effectiveness score after each session')}
       ${cb('sound', 'Sound alerts')}${cb('vibrate', 'Vibrate (if supported)')}
       ${cb('voice', 'Announce with the r1 voice (slower, uses the r1 assistant)')}
       <label>Routine heads-up before each transition
@@ -782,6 +790,7 @@ views.settings = {
     save();
   },
   act: {
+    theme(k) { S.settings.theme = k; applyTheme(); save(); rebuild(); },
     test() { R.unlockAudio(); notify('This is how alerts look', { sound: 'done' }); },
     clear(_, btn) {
       if (!btn.dataset.sure) { btn.dataset.sure = 1; btn.textContent = 'Tap again to delete all sessions'; return; }
@@ -860,6 +869,7 @@ async function boot() {
   }
   sessions = (await R.getJSON('sessions')) || [];
   sttKey = (await R.getJSON('sttKey', { secure: true })) || '';
+  applyTheme();
   wire();
   go('start');
   processEvents(Date.now());
